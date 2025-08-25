@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import { testDbConnection } from "./config/db.js";
+import authRouter from "./routes/auth.js";
 
 dotenv.config({
   path:
@@ -11,9 +13,17 @@ dotenv.config({
 });
 
 const app = express();
-app.use(cors());
+
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    credentials: true,
+  })
+);
+app.use(cookieParser());
 app.use(express.json());
 
+// health: DB ping
 app.get("/db-check", async (_req, res) => {
   try {
     const now = await testDbConnection();
@@ -23,6 +33,9 @@ app.get("/db-check", async (_req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+
+// auth endpoints
+app.use("/api/auth", authRouter);
 
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
