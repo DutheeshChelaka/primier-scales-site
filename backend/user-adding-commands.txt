@@ -11,3 +11,6 @@ npm run dev
 
 #Only adding user
 node scripts/add-user.js boss@company.com SuperSecret123
+
+#users table is ready, then DB is connected fine
+node scripts/init-db.js

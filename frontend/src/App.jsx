@@ -10,6 +10,7 @@ import {
 import LoadingScreen from "./components/LoadingScreen";
 import LoginCard from "./pages/login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import InsertDetails from "./pages/InsertDetails"; // <-- the file we built
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -93,6 +94,7 @@ export default function App() {
         />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/repairs/new" element={<InsertDetails />} />
       </Routes>
     </BrowserRouter>
   );
