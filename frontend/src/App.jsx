@@ -1,20 +1,99 @@
-import { useState, useEffect } from "react";
+// src/App.jsx
+import React, { useEffect, useState } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+} from "react-router-dom";
 import LoadingScreen from "./components/LoadingScreen";
+import LoginCard from "./pages/login.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
 
-export default function App() {
-  const [loading, setLoading] = useState(true);
+const API_URL = import.meta.env.VITE_API_URL;
+
+function Protected({ children }) {
+  const [state, setState] = useState({ loading: true, ok: false });
 
   useEffect(() => {
-    // Replace timeout with API health check if you want
-    const timer = setTimeout(() => setLoading(false), 5000);
-    return () => clearTimeout(timer);
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/auth/me`, {
+          credentials: "include",
+        });
+        const data = await res.json();
+        setState({ loading: false, ok: !!data?.user });
+      } catch {
+        setState({ loading: false, ok: false });
+      }
+    })();
   }, []);
 
-  if (loading) return <LoadingScreen />;
+  if (state.loading) return null; // or <LoadingScreen />
+  return state.ok ? children : <Navigate to="/login" replace />;
+}
 
+// wraps your existing login to redirect if already logged-in
+function LoginPage() {
+  const navigate = useNavigate();
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/auth/me`, {
+          credentials: "include",
+        });
+        const data = await res.json();
+        if (data?.user) return navigate("/dashboard", { replace: true });
+      } finally {
+        setChecking(false);
+      }
+    })();
+  }, [navigate]);
+
+  if (checking) return null;
+  return <LoginCard />;
+}
+
+// optional splash on first load (5s)
+function SplashThen({ children }) {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  return loading ? <LoadingScreen /> : children;
+}
+
+export default function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <h1 className="text-3xl font-bold text-blue-600">Main App Content 🚀</h1>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        {/* default route -> splash -> protected dashboard */}
+        <Route
+          path="/"
+          element={
+            <SplashThen>
+              <Protected>
+                <Dashboard />
+              </Protected>
+            </SplashThen>
+          }
+        />
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <Protected>
+              <Dashboard />
+            </Protected>
+          }
+        />
+        {/* fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
