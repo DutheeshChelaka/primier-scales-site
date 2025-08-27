@@ -17,19 +17,22 @@ import {
   Truck,
   Clock,
 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import logo from "../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 export default function InsertDetails() {
+  const navigate = useNavigate();
+
   const [form, setForm] = useState({
     customerName: "",
     scaleDetails: "",
     phone: "",
-    service: "repair",    // "repair" | "battery"
+    service: "repair", // "repair" | "battery"
     complaint: "",
-    status: "pending",    // "pending" | "delivered" | "finished"
-    price: "",            // string for input; converted to number on submit
+    status: "pending", // "pending" | "delivered" | "finished"
+    price: "", // string for input; converted to number on submit
   });
   const [photos, setPhotos] = useState([]); // File[]
   const [errors, setErrors] = useState({});
@@ -37,13 +40,17 @@ export default function InsertDetails() {
   const [dragActive, setDragActive] = useState(false);
 
   const firstRef = useRef(null);
-  useEffect(() => { firstRef.current?.focus(); }, []);
+  useEffect(() => {
+    firstRef.current?.focus();
+  }, []);
 
   /* ---------------- Validation ---------------- */
   const validate = () => {
     const e = {};
-    if (!form.customerName.trim()) e.customerName = "Customer name is required.";
-    if (!form.scaleDetails.trim()) e.scaleDetails = "Scale details are required.";
+    if (!form.customerName.trim())
+      e.customerName = "Customer name is required.";
+    if (!form.scaleDetails.trim())
+      e.scaleDetails = "Scale details are required.";
     if (!/^\+?\d{9,15}$/.test(form.phone.trim()))
       e.phone = "Enter a valid phone (9–15 digits).";
     if (!form.complaint.trim()) e.complaint = "Please describe the complaint.";
@@ -88,7 +95,10 @@ export default function InsertDetails() {
       })),
     [photos]
   );
-  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews]);
+  useEffect(
+    () => () => previews.forEach((p) => URL.revokeObjectURL(p.url)),
+    [previews]
+  );
 
   /* ---------------- Submit ---------------- */
   const onSubmit = async (e) => {
@@ -120,7 +130,9 @@ export default function InsertDetails() {
         body,
       });
       if (!res.ok) throw new Error("Failed");
-      window.location.href = "/repairs/pending";
+
+      // ✅ SPA navigation — no full reload, no splash showing again
+      navigate("/repairs/pending", { replace: true });
     } catch {
       setErrors((e) => ({ ...e, submit: "Saving failed. Please try again." }));
     } finally {
@@ -135,10 +147,13 @@ export default function InsertDetails() {
       {/* Top bar */}
       <div className="w-full bg-gradient-to-r from-orange-500 to-amber-500 shadow">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
-          <a href="/dashboard" className="inline-flex items-center gap-2 text-white/90 hover:text-white">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-2 text-white/90 hover:text-white"
+          >
             <ArrowLeft className="h-5 w-5" />
             <span className="hidden sm:inline text-sm font-medium">Back</span>
-          </a>
+          </Link>
           <img
             src={logo}
             alt="Primier Enterprises"
@@ -150,7 +165,9 @@ export default function InsertDetails() {
       </div>
 
       <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">Insert Details</h1>
+        <h1 className="text-center text-2xl font-semibold tracking-tight">
+          Insert Details
+        </h1>
 
         {/* Card */}
         <form
@@ -202,7 +219,11 @@ export default function InsertDetails() {
               placeholder="Describe the issue…"
               error={errors.complaint}
               rows={4}
-              footer={<span className="text-xs text-neutral-400">{complaintLen}/500</span>}
+              footer={
+                <span className="text-xs text-neutral-400">
+                  {complaintLen}/500
+                </span>
+              }
               maxLength={500}
             />
           </div>
@@ -212,7 +233,9 @@ export default function InsertDetails() {
           <div className="mt-4 grid gap-6 md:grid-cols-3">
             {/* Service chips */}
             <fieldset>
-              <legend className="mb-2 text-sm font-medium text-neutral-700">Service</legend>
+              <legend className="mb-2 text-sm font-medium text-neutral-700">
+                Service
+              </legend>
               <div className="flex gap-2">
                 <Chip
                   active={form.service === "repair"}
@@ -233,7 +256,9 @@ export default function InsertDetails() {
 
             {/* Status segmented control (always one row) */}
             <fieldset className="md:col-span-2">
-              <legend className="mb-2 text-sm font-medium text-neutral-700">Status</legend>
+              <legend className="mb-2 text-sm font-medium text-neutral-700">
+                Status
+              </legend>
               <div className="inline-grid grid-cols-3 overflow-hidden rounded-xl ring-1 ring-neutral-300">
                 <SegButton
                   active={form.status === "pending"}
@@ -245,7 +270,9 @@ export default function InsertDetails() {
                 </SegButton>
                 <SegButton
                   active={form.status === "delivered"}
-                  onClick={() => setForm((f) => ({ ...f, status: "delivered" }))}
+                  onClick={() =>
+                    setForm((f) => ({ ...f, status: "delivered" }))
+                  }
                   color="green"
                   icon={<Truck className="h-4 w-4" />}
                 >
@@ -310,21 +337,27 @@ export default function InsertDetails() {
           </div>
 
           {/* Submit */}
-          {errors.submit && <p className="mt-6 text-sm text-red-600">{errors.submit}</p>}
+          {errors.submit && (
+            <p className="mt-6 text-sm text-red-600">{errors.submit}</p>
+          )}
 
           <div className="mt-10 sticky bottom-4 flex justify-end gap-3">
-            <a
-              href="/dashboard"
+            <Link
+              to="/dashboard"
               className="rounded-xl border px-6 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
             >
               Cancel
-            </a>
+            </Link>
             <button
               type="submit"
               disabled={submitting}
               className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold shadow hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30 disabled:opacity-60"
             >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
               {submitting ? "Saving…" : "Save"}
             </button>
           </div>
@@ -350,10 +383,20 @@ function SectionTitle({ children, className = "" }) {
   );
 }
 
-function InputField({ label, icon, error, className = "", inputRef, footer, ...props }) {
+function InputField({
+  label,
+  icon,
+  error,
+  className = "",
+  inputRef,
+  footer,
+  ...props
+}) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-sm font-medium text-neutral-700">{label}</label>
+      <label className="mb-2 block text-sm font-medium text-neutral-700">
+        {label}
+      </label>
       <div className="relative">
         <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
           {icon}
@@ -376,12 +419,24 @@ function InputField({ label, icon, error, className = "", inputRef, footer, ...p
   );
 }
 
-function TextareaField({ label, icon, error, className = "", rows = 4, footer, ...props }) {
+function TextareaField({
+  label,
+  icon,
+  error,
+  className = "",
+  rows = 4,
+  footer,
+  ...props
+}) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-sm font-medium text-neutral-700">{label}</label>
+      <label className="mb-2 block text-sm font-medium text-neutral-700">
+        {label}
+      </label>
       <div className="relative">
-        <div className="pointer-events-none absolute left-3 top-3 text-neutral-400">{icon}</div>
+        <div className="pointer-events-none absolute left-3 top-3 text-neutral-400">
+          {icon}
+        </div>
         <textarea
           rows={rows}
           {...props}
@@ -480,7 +535,9 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
     >
       <UploadCloud className="mx-auto h-8 w-8 text-orange-600" />
       <p className="mt-2 text-sm text-neutral-700">Insert Scale Photos</p>
-      <p className="text-xs text-neutral-500">Drag & drop or click to upload (max 6)</p>
+      <p className="text-xs text-neutral-500">
+        Drag & drop or click to upload (max 6)
+      </p>
 
       <button
         type="button"
