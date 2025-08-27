@@ -26,10 +26,10 @@ export default function InsertDetails() {
     customerName: "",
     scaleDetails: "",
     phone: "",
-    service: "repair", // "repair" | "battery"
+    service: "repair",    // "repair" | "battery"
     complaint: "",
-    status: "pending", // "pending" | "delivered" | "finished"
-    price: "",
+    status: "pending",    // "pending" | "delivered" | "finished"
+    price: "",            // string for input; converted to number on submit
   });
   const [photos, setPhotos] = useState([]); // File[]
   const [errors, setErrors] = useState({});
@@ -37,21 +37,17 @@ export default function InsertDetails() {
   const [dragActive, setDragActive] = useState(false);
 
   const firstRef = useRef(null);
-  useEffect(() => {
-    firstRef.current?.focus();
-  }, []);
+  useEffect(() => { firstRef.current?.focus(); }, []);
 
-  // validation
+  /* ---------------- Validation ---------------- */
   const validate = () => {
     const e = {};
-    if (!form.customerName.trim())
-      e.customerName = "Customer name is required.";
-    if (!form.scaleDetails.trim())
-      e.scaleDetails = "Scale details are required.";
+    if (!form.customerName.trim()) e.customerName = "Customer name is required.";
+    if (!form.scaleDetails.trim()) e.scaleDetails = "Scale details are required.";
     if (!/^\+?\d{9,15}$/.test(form.phone.trim()))
-      e.phone = "Enter a valid phone (9–15 digits, e.g. 0771234567).";
+      e.phone = "Enter a valid phone (9–15 digits).";
     if (!form.complaint.trim()) e.complaint = "Please describe the complaint.";
-    if (form.price && isNaN(Number(form.price)))
+    if (form.price && isNaN(Number(stripNonNumeric(form.price))))
       e.price = "Price must be a number.";
     return e;
   };
@@ -59,13 +55,25 @@ export default function InsertDetails() {
   const onChange = (key) => (ev) =>
     setForm((f) => ({ ...f, [key]: ev.target.value }));
 
+  // format price nicely on blur, keep input pleasant while typing
+  const onPriceBlur = () => {
+    const raw = stripNonNumeric(form.price);
+    if (raw === "") return setForm((f) => ({ ...f, price: "" }));
+    const num = Number(raw);
+    if (!isNaN(num)) setForm((f) => ({ ...f, price: formatCurrency(num) }));
+  };
+
+  const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
+  const formatCurrency = (n) =>
+    new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
+
+  /* ---------------- Photos ---------------- */
   const onPickFiles = (files) => {
     const list = Array.from(files || []);
     const filtered = list
       .slice(0, Math.max(0, 6 - photos.length))
       .filter((f) => f.type.startsWith("image/") && f.size <= 6 * 1024 * 1024);
-    if (!filtered.length) return;
-    setPhotos((prev) => [...prev, ...filtered]);
+    if (filtered.length) setPhotos((prev) => [...prev, ...filtered]);
   };
 
   const removePhoto = (idx) =>
@@ -80,11 +88,9 @@ export default function InsertDetails() {
       })),
     [photos]
   );
-  useEffect(
-    () => () => previews.forEach((p) => URL.revokeObjectURL(p.url)),
-    [previews]
-  );
+  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews]);
 
+  /* ---------------- Submit ---------------- */
   const onSubmit = async (e) => {
     e.preventDefault();
     const eMap = validate();
@@ -103,7 +109,7 @@ export default function InsertDetails() {
           service: form.service,
           complaint: form.complaint.trim(),
           status: form.status,
-          price: form.price ? Number(form.price) : 0,
+          price: form.price ? Number(stripNonNumeric(form.price)) : 0,
         })
       );
       photos.forEach((f) => body.append("photos", f));
@@ -125,15 +131,11 @@ export default function InsertDetails() {
   const complaintLen = form.complaint.length;
 
   return (
-    <div className="min-h-screen bg-neutral-50">
-      {/* Brand bar */}
-      <div className="w-full bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 shadow-sm">
+    <div className="min-h-screen bg-neutral-100">
+      {/* Top bar */}
+      <div className="w-full bg-gradient-to-r from-orange-500 to-amber-500 shadow">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
-          <a
-            href="/dashboard"
-            className="inline-flex items-center gap-2 text-white/90 hover:text-white"
-            title="Back to Dashboard"
-          >
+          <a href="/dashboard" className="inline-flex items-center gap-2 text-white/90 hover:text-white">
             <ArrowLeft className="h-5 w-5" />
             <span className="hidden sm:inline text-sm font-medium">Back</span>
           </a>
@@ -147,22 +149,20 @@ export default function InsertDetails() {
         </div>
       </div>
 
-      {/* Page */}
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">
-          Insert Details
-        </h1>
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8">
+        <h1 className="text-center text-2xl font-semibold tracking-tight">Insert Details</h1>
 
         {/* Card */}
         <form
+          noValidate
           onSubmit={onSubmit}
-          className="relative mt-8 rounded-3xl border bg-white shadow-sm p-5 sm:p-8"
+          className="relative mt-8 rounded-3xl bg-white shadow-lg border border-neutral-200 p-6 sm:p-10"
         >
-          {/* soft gradient frame */}
-          <div className="pointer-events-none absolute inset-0 rounded-3xl [mask:linear-gradient(#000,_#000)_content-box,linear-gradient(#000,_#000)] [mask-composite:exclude] p-[1px] bg-[linear-gradient(135deg,rgba(255,255,255,0.7),rgba(249,115,22,0.18),rgba(245,158,11,0.18),rgba(255,255,255,0.7))]" />
+          {/* Decorative subtle inner gradient frame */}
+          <div className="pointer-events-none absolute inset-0 rounded-3xl p-[1px] [mask:linear-gradient(#000,#000)_content-box,linear-gradient(#000,#000)] [mask-composite:exclude] bg-[linear-gradient(135deg,rgba(255,255,255,0.7),rgba(249,115,22,0.15),rgba(245,158,11,0.15),rgba(255,255,255,0.7))]" />
 
-          {/* Details */}
-          <SectionTitle title="Customer & Scale" />
+          {/* Grid: Customer & Scale */}
+          <SectionTitle>Customer & Scale</SectionTitle>
           <div className="mt-4 grid gap-6 md:grid-cols-2">
             <InputField
               label="Customer name"
@@ -172,29 +172,29 @@ export default function InsertDetails() {
               placeholder="e.g., Kumara Perera"
               error={errors.customerName}
               inputRef={firstRef}
+              autoComplete="name"
             />
-
             <InputField
               label="Phone number"
               icon={<PhoneIcon className="h-4 w-4" />}
-              type="tel"
               value={form.phone}
               onChange={onChange("phone")}
               placeholder="e.g., 0771234567"
               error={errors.phone}
+              inputMode="tel"
+              autoComplete="tel"
             />
-
             <InputField
+              className="md:col-span-2"
               label="Scale details"
               icon={<ClipboardList className="h-4 w-4" />}
               value={form.scaleDetails}
               onChange={onChange("scaleDetails")}
               placeholder="Brand / model / serial"
               error={errors.scaleDetails}
-              className="md:col-span-2"
             />
-
             <TextareaField
+              className="md:col-span-2"
               label="Complaint"
               icon={<AlignLeft className="h-4 w-4" />}
               value={form.complaint}
@@ -202,24 +202,18 @@ export default function InsertDetails() {
               placeholder="Describe the issue…"
               error={errors.complaint}
               rows={4}
-              className="md:col-span-2"
-              footer={
-                <span className="text-xs text-neutral-400">
-                  {complaintLen}/500
-                </span>
-              }
+              footer={<span className="text-xs text-neutral-400">{complaintLen}/500</span>}
               maxLength={500}
             />
           </div>
 
-          {/* Service + Status + Price */}
-          <SectionTitle title="Job Details" className="mt-8" />
+          {/* Job Details */}
+          <SectionTitle className="mt-8">Job Details</SectionTitle>
           <div className="mt-4 grid gap-6 md:grid-cols-3">
-            <fieldset className="md:col-span-1">
-              <legend className="mb-2 text-sm font-medium text-neutral-700">
-                Service
-              </legend>
-              <div className="flex flex-wrap gap-2">
+            {/* Service chips */}
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-neutral-700">Service</legend>
+              <div className="flex gap-2">
                 <Chip
                   active={form.service === "repair"}
                   onClick={() => setForm((f) => ({ ...f, service: "repair" }))}
@@ -237,55 +231,54 @@ export default function InsertDetails() {
               </div>
             </fieldset>
 
-            <fieldset className="md:col-span-1">
-              <legend className="mb-2 text-sm font-medium text-neutral-700">
-                Status
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                <StatusChip
-                  color="red"
+            {/* Status segmented control (always one row) */}
+            <fieldset className="md:col-span-2">
+              <legend className="mb-2 text-sm font-medium text-neutral-700">Status</legend>
+              <div className="inline-grid grid-cols-3 overflow-hidden rounded-xl ring-1 ring-neutral-300">
+                <SegButton
                   active={form.status === "pending"}
                   onClick={() => setForm((f) => ({ ...f, status: "pending" }))}
+                  color="yellow"
                   icon={<Clock className="h-4 w-4" />}
                 >
                   Pending
-                </StatusChip>
-                <StatusChip
-                  color="yellow"
+                </SegButton>
+                <SegButton
                   active={form.status === "delivered"}
-                  onClick={() =>
-                    setForm((f) => ({ ...f, status: "delivered" }))
-                  }
+                  onClick={() => setForm((f) => ({ ...f, status: "delivered" }))}
+                  color="green"
                   icon={<Truck className="h-4 w-4" />}
                 >
                   Delivered
-                </StatusChip>
-                <StatusChip
-                  color="green"
+                </SegButton>
+                <SegButton
                   active={form.status === "finished"}
                   onClick={() => setForm((f) => ({ ...f, status: "finished" }))}
+                  color="red"
                   icon={<CheckCircle2 className="h-4 w-4" />}
                 >
                   Finished
-                </StatusChip>
+                </SegButton>
               </div>
             </fieldset>
+          </div>
 
+          {/* Price */}
+          <div className="mt-6 max-w-sm">
             <InputField
               label="Price (LKR)"
               icon={<BadgeDollarSign className="h-4 w-4" />}
-              type="number"
-              min="0"
-              step="0.01"
               value={form.price}
               onChange={onChange("price")}
-              placeholder="e.g., 2000"
+              onBlur={onPriceBlur}
+              placeholder="e.g., 2,000"
               error={errors.price}
+              inputMode="decimal"
             />
           </div>
 
           {/* Photos */}
-          <SectionTitle title="Scale Photos" className="mt-8" />
+          <SectionTitle className="mt-8">Scale Photos</SectionTitle>
           <div className="mt-4">
             <PhotoDropzone
               onFiles={onPickFiles}
@@ -293,7 +286,6 @@ export default function InsertDetails() {
               setDragActive={setDragActive}
               count={photos.length}
             />
-
             {previews.length > 0 && (
               <ul className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                 {previews.map((p, i) => (
@@ -307,6 +299,7 @@ export default function InsertDetails() {
                       type="button"
                       onClick={() => removePhoto(i)}
                       className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-red-600 shadow hover:bg-white"
+                      aria-label={`Remove ${p.name}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -316,32 +309,24 @@ export default function InsertDetails() {
             )}
           </div>
 
-          {/* Submit error */}
-          {errors.submit && (
-            <p className="mt-6 text-sm text-red-600">{errors.submit}</p>
-          )}
+          {/* Submit */}
+          {errors.submit && <p className="mt-6 text-sm text-red-600">{errors.submit}</p>}
 
-          {/* Sticky actions */}
-          <div className="mt-10 sticky bottom-4 flex gap-3">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-2xl bg-orange-600 px-5 py-3 text-white font-semibold shadow hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30 disabled:opacity-60"
-            >
-              {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              {submitting ? "Saving…" : "Save"}
-            </button>
-
+          <div className="mt-10 sticky bottom-4 flex justify-end gap-3">
             <a
               href="/dashboard"
-              className="rounded-2xl border px-5 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+              className="rounded-xl border px-6 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
             >
               Cancel
             </a>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold shadow hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30 disabled:opacity-60"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {submitting ? "Saving…" : "Save"}
+            </button>
           </div>
         </form>
 
@@ -353,32 +338,22 @@ export default function InsertDetails() {
   );
 }
 
-/* ---------------- UI bits ---------------- */
+/* ---------------- UI Pieces ---------------- */
 
-function SectionTitle({ title, className = "" }) {
+function SectionTitle({ children, className = "" }) {
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <div className="h-px flex-1 bg-neutral-200/70" />
-      <h2 className="text-sm font-semibold text-neutral-700">{title}</h2>
+      <h2 className="text-sm font-semibold text-neutral-700">{children}</h2>
       <div className="h-px flex-1 bg-neutral-200/70" />
     </div>
   );
 }
 
-function InputField({
-  label,
-  icon,
-  error,
-  className = "",
-  inputRef,
-  footer,
-  ...props
-}) {
+function InputField({ label, icon, error, className = "", inputRef, footer, ...props }) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-sm font-medium text-neutral-700">
-        {label}
-      </label>
+      <label className="mb-2 block text-sm font-medium text-neutral-700">{label}</label>
       <div className="relative">
         <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
           {icon}
@@ -387,7 +362,7 @@ function InputField({
           ref={inputRef}
           {...props}
           className={[
-            "h-11 w-full rounded-xl border bg-white ps-9 pe-3 text-sm outline-none",
+            "h-11 w-full rounded-lg border bg-white ps-9 pe-3 text-sm outline-none",
             "border-neutral-300 focus:ring-4 focus:ring-orange-500/20",
             error ? "border-red-400 focus:ring-red-200" : "",
           ].join(" ")}
@@ -401,29 +376,17 @@ function InputField({
   );
 }
 
-function TextareaField({
-  label,
-  icon,
-  error,
-  className = "",
-  rows = 4,
-  footer,
-  ...props
-}) {
+function TextareaField({ label, icon, error, className = "", rows = 4, footer, ...props }) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-sm font-medium text-neutral-700">
-        {label}
-      </label>
+      <label className="mb-2 block text-sm font-medium text-neutral-700">{label}</label>
       <div className="relative">
-        <div className="pointer-events-none absolute left-3 top-3 text-neutral-400">
-          {icon}
-        </div>
+        <div className="pointer-events-none absolute left-3 top-3 text-neutral-400">{icon}</div>
         <textarea
           rows={rows}
           {...props}
           className={[
-            "w-full rounded-xl border bg-white ps-9 pe-3 py-2 text-sm outline-none",
+            "w-full rounded-lg border bg-white ps-9 pe-3 py-2 text-sm outline-none",
             "border-neutral-300 focus:ring-4 focus:ring-orange-500/20",
             error ? "border-red-400 focus:ring-red-200" : "",
           ].join(" ")}
@@ -443,7 +406,7 @@ function Chip({ active, onClick, children, icon }) {
       type="button"
       onClick={onClick}
       className={[
-        "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
+        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
         active
           ? "bg-orange-600 text-white border-orange-600 shadow"
           : "bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50",
@@ -455,20 +418,23 @@ function Chip({ active, onClick, children, icon }) {
   );
 }
 
-/* Color-coded status chip */
-function StatusChip({ color, active, onClick, children, icon }) {
+/* Segmented control button for status */
+function SegButton({ active, onClick, children, icon, color }) {
   const map = {
     yellow: {
-      base: "bg-yellow-50 text-yellow-800 border-yellow-300 hover:bg-yellow-100",
-      active: "bg-yellow-500 text-white border-yellow-500 hover:bg-yellow-600",
+      base: "hover:bg-yellow-50 text-yellow-800",
+      active: "bg-yellow-500 text-white",
+      border: "ring-yellow-300",
     },
     green: {
-      base: "bg-green-50 text-green-800 border-green-300 hover:bg-green-100",
-      active: "bg-green-600 text-white border-green-600 hover:bg-green-700",
+      base: "hover:bg-green-50 text-green-800",
+      active: "bg-green-600 text-white",
+      border: "ring-green-300",
     },
     red: {
-      base: "bg-red-50 text-red-800 border-red-300 hover:bg-red-100",
-      active: "bg-red-600 text-white border-red-600 hover:bg-red-700",
+      base: "hover:bg-red-50 text-red-800",
+      active: "bg-red-600 text-white",
+      border: "ring-red-300",
     },
   };
   const styles = active ? map[color].active : map[color].base;
@@ -478,7 +444,7 @@ function StatusChip({ color, active, onClick, children, icon }) {
       type="button"
       onClick={onClick}
       className={[
-        "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors",
+        "flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors",
         styles,
       ].join(" ")}
     >
@@ -507,21 +473,19 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
       onDragLeave={() => setDragActive(false)}
       onDrop={onDrop}
       className={[
-        "relative rounded-3xl border-2 border-dashed p-8 text-center transition-colors",
+        "relative rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
         "bg-gradient-to-br from-orange-50 to-amber-50",
         dragActive ? "border-orange-500" : "border-orange-300",
       ].join(" ")}
     >
       <UploadCloud className="mx-auto h-8 w-8 text-orange-600" />
       <p className="mt-2 text-sm text-neutral-700">Insert Scale Photos</p>
-      <p className="text-xs text-neutral-500">
-        Drag & drop or click to upload (max 6)
-      </p>
+      <p className="text-xs text-neutral-500">Drag & drop or click to upload (max 6)</p>
 
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow ring-1 ring-neutral-200 hover:bg-neutral-50"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow ring-1 ring-neutral-200 hover:bg-neutral-50"
       >
         <Plus className="h-4 w-4" />
         Add photos
