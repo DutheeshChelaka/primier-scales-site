@@ -1,7 +1,7 @@
 // src/pages/repairs/BatteryRepairs.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, FileDown } from "lucide-react";
+import { ArrowLeft, Search, FileDown, X } from "lucide-react";
 import logo2 from "../../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -10,7 +10,7 @@ const API_URL = import.meta.env.VITE_API_URL;
 const STATUS_UI = {
   finished: { label: "Finished", dot: "bg-red-500", pill: "text-red-700 bg-red-50 ring-red-200" },
   delivered: { label: "Delivered", dot: "bg-green-500", pill: "text-green-700 bg-green-50 ring-green-200" },
-  pending: { label: "Pending", dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
+  pending:   { label: "Pending",  dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
 };
 
 export default function BatteryRepairs() {
@@ -20,25 +20,38 @@ export default function BatteryRepairs() {
   const [state, setState] = useState({ loading: true, error: "", items: [] });
   const debounceRef = useRef();
 
-  const onInput = (e) => {
+  // ---- Search handlers (same UX as Find Customers) ----
+  function onInput(e) {
     const val = e.target.value;
     setInput(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => setQ(val.trim()), 300);
-  };
-  const searchNow = () => {
+  }
+  function searchNow() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     setQ(input.trim());
-  };
+  }
+  function clearQuery() {
+    setInput("");
+    setQ("");
+  }
 
-  // ✅ Always force service=battery
-  const serverQs = useMemo(() => {
-    const p = new URLSearchParams();
-    p.set("service", "battery"); // force battery jobs only
-    if (q) p.set("q", q);
-    return p.toString();
+  // Normalize query: trim, drop leading "#"
+  const normalizedQ = useMemo(() => {
+    let s = (q || "").trim();
+    if (s.startsWith("#")) s = s.slice(1);
+    return s;
   }, [q]);
 
+  // Always force service=battery; include q for server if provided
+  const serverQs = useMemo(() => {
+    const p = new URLSearchParams();
+    p.set("service", "battery");
+    if (normalizedQ) p.set("q", normalizedQ);
+    return p.toString();
+  }, [normalizedQ]);
+
+  // Fetch (battery only)
   useEffect(() => {
     const ctl = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
@@ -49,7 +62,7 @@ export default function BatteryRepairs() {
       .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load");
         const data = await res.json();
-        // 🔥 Make extra safety filter on frontend too
+        // Safety: client-side enforce service=battery
         const onlyBattery = (data.items || []).filter(
           (it) => it.service?.toLowerCase() === "battery"
         );
@@ -62,8 +75,11 @@ export default function BatteryRepairs() {
     return () => ctl.abort();
   }, [serverQs]);
 
-  // client-side time filter
+  // Client-side time + query filter (fallback search)
   const filtered = useMemo(() => {
+    const items = state.items || [];
+
+    // time window
     const now = new Date();
     let from = null;
     if (timeRange === "week") {
@@ -73,12 +89,32 @@ export default function BatteryRepairs() {
       from = new Date(now);
       from.setMonth(now.getMonth() - 1);
     }
-    return state.items.filter((it) => {
-      if (!from) return true;
-      const d = new Date(it.created_at || it.updated_at || now);
-      return !isNaN(d.getTime()) && d >= from;
+
+    const q = normalizedQ.toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
+
+    return items.filter((it) => {
+      // time check
+      if (from) {
+        const d = new Date(it.created_at || it.updated_at || now);
+        if (isNaN(d.getTime()) || d < from) return false;
+      }
+      if (!q) return true;
+
+      // search fields
+      const id = (it.id ?? "").toString().toLowerCase().replace(/[-\s]/g, "");
+      const name = (it.customer_name ?? "").toLowerCase();
+      const phoneDigits = (it.phone ?? "").toString().replace(/\D/g, "");
+      const scale = (it.scale_details ?? "").toLowerCase();
+
+      return (
+        id.includes(q.replace(/[\s#]/g, "")) ||
+        name.includes(q) ||
+        (qDigits && phoneDigits.includes(qDigits)) ||
+        scale.includes(q)
+      );
     });
-  }, [state.items, timeRange]);
+  }, [state.items, timeRange, normalizedQ]);
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -89,21 +125,41 @@ export default function BatteryRepairs() {
           Battery Changes
         </h1>
 
-        {/* Toolbar */}
+        {/* Toolbar (search left, controls right) */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
           <div className="sm:col-span-7">
             <div className="relative w-full">
               <input
                 value={input}
                 onChange={onInput}
-                placeholder="JobID/ Phone/ Customer"
-                className="h-12 w-full rounded-full border border-neutral-300 bg-white pl-5 pr-12 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/20"
+                onKeyDown={(e) => e.key === "Enter" && searchNow()}
+                placeholder="JobID / Phone / Customer"
+                className="h-12 w-full rounded-full border border-neutral-300 bg-white pl-5 pr-24 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/20"
               />
+              {/* Clear */}
+              {input && (
+                <button
+                  onClick={clearQuery}
+                  className="absolute right-11 top-1.5 h-9 w-9 rounded-full grid place-items-center text-neutral-500 hover:text-neutral-700"
+                  aria-label="Clear search"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+              {/* Search */}
               <button
                 onClick={searchNow}
                 className="absolute right-1 top-1.5 h-9 w-9 rounded-full grid place-items-center bg-orange-500 hover:bg-orange-600 transition text-white"
+                aria-label="Search"
               >
-                <Search className="h-5 w-5" />
+                {state.loading ? (
+                  <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                  </svg>
+                ) : (
+                  <Search className="h-5 w-5" />
+                )}
               </button>
             </div>
           </div>
@@ -131,7 +187,7 @@ export default function BatteryRepairs() {
           </div>
         </div>
 
-        {/* Table */}
+        {/* Table header */}
         <div className="mt-8 grid grid-cols-12 text-neutral-800 font-semibold px-2 sm:px-4">
           <div className="col-span-3 sm:col-span-2">Job ID</div>
           <div className="col-span-9 sm:col-span-3">Customer</div>
@@ -215,11 +271,9 @@ function HeaderBar() {
 }
 
 function StatusPill({ status }) {
-  const s = STATUS_UI[status?.toLowerCase?.()] || {
-    label: status || "Unknown",
-    dot: "bg-neutral-400",
-    pill: "bg-neutral-50 ring-neutral-200 text-neutral-700",
-  };
+  const s =
+    STATUS_UI[status?.toLowerCase?.()] ||
+    { label: status || "Unknown", dot: "bg-neutral-400", pill: "bg-neutral-50 ring-neutral-200 text-neutral-700" };
   return (
     <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 ring-1 text-[13px] font-medium ${s.pill}`}>
       <span className={`h-3 w-3 rounded-full ${s.dot}`} />
@@ -249,10 +303,12 @@ function exportCSV(items) {
   ]);
   const csv = [headers, ...rows]
     .map((row) =>
-      row.map((cell) => {
-        const v = String(cell ?? "");
-        return /[\",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-      }).join(",")
+      row
+        .map((cell) => {
+          const v = String(cell ?? "");
+          return /[\",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+        })
+        .join(",")
     )
     .join("\n");
 

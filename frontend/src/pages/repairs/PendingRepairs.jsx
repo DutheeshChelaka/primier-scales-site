@@ -1,7 +1,7 @@
 // src/pages/repairs/PendingRepairs.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, FileDown } from "lucide-react";
+import { ArrowLeft, Search, FileDown, X } from "lucide-react";
 import logo2 from "../../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -20,25 +20,36 @@ export default function PendingRepairs() {
   const [state, setState] = useState({ loading: true, error: "", items: [] });
   const debounceRef = useRef();
 
-  // debounce search typing
-  const onInput = (e) => {
+  // ---- Search handlers (debounce + Enter + Clear) ----
+  function onInput(e) {
     const val = e.target.value;
     setInput(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => setQ(val.trim()), 300);
-  };
-  const searchNow = () => {
+  }
+  function searchNow() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     setQ(input.trim());
-  };
+  }
+  function clearQuery() {
+    setInput("");
+    setQ("");
+  }
+
+  // Normalize query (trim, strip leading '#')
+  const normalizedQ = useMemo(() => {
+    let s = (q || "").trim();
+    if (s.startsWith("#")) s = s.slice(1);
+    return s;
+  }, [q]);
 
   // always query server for status=pending (+ optional q)
   const serverQs = useMemo(() => {
     const p = new URLSearchParams();
     p.set("status", "pending");
-    if (q) p.set("q", q);
+    if (normalizedQ) p.set("q", normalizedQ);
     return p.toString();
-  }, [q]);
+  }, [normalizedQ]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -59,8 +70,11 @@ export default function PendingRepairs() {
     return () => ctl.abort();
   }, [serverQs]);
 
-  // client-side time filter
+  // client-side time + fallback query filter
   const filtered = useMemo(() => {
+    const items = state.items || [];
+
+    // time window
     const now = new Date();
     let from = null;
     if (timeRange === "week") {
@@ -70,12 +84,32 @@ export default function PendingRepairs() {
       from = new Date(now);
       from.setMonth(now.getMonth() - 1);
     }
-    return state.items.filter((it) => {
-      if (!from) return true;
-      const d = new Date(it.created_at || it.updated_at || now);
-      return !isNaN(d.getTime()) && d >= from;
+
+    const q = normalizedQ.toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
+
+    return items.filter((it) => {
+      // time filter
+      if (from) {
+        const d = new Date(it.created_at || it.updated_at || now);
+        if (isNaN(d.getTime()) || d < from) return false;
+      }
+      if (!q) return true;
+
+      // fields to search
+      const id = (it.id ?? "").toString().toLowerCase().replace(/[-\s]/g, "");
+      const name = (it.customer_name ?? "").toLowerCase();
+      const phoneDigits = (it.phone ?? "").toString().replace(/\D/g, "");
+      const scale = (it.scale_details ?? "").toLowerCase();
+
+      return (
+        id.includes(q.replace(/[\s#]/g, "")) ||
+        name.includes(q) ||
+        (qDigits && phoneDigits.includes(qDigits)) ||
+        scale.includes(q)
+      );
     });
-  }, [state.items, timeRange]);
+  }, [state.items, timeRange, normalizedQ]);
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -95,15 +129,34 @@ export default function PendingRepairs() {
               <input
                 value={input}
                 onChange={onInput}
-                placeholder="JobID/ Phone/ Customer"
-                className="h-12 w-full rounded-full border border-neutral-300 bg-white pl-5 pr-12 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/20"
+                onKeyDown={(e) => e.key === "Enter" && searchNow()}
+                placeholder="JobID / Phone / Customer"
+                className="h-12 w-full rounded-full border border-neutral-300 bg-white pl-5 pr-24 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/20"
               />
+              {/* Clear */}
+              {input && (
+                <button
+                  onClick={clearQuery}
+                  className="absolute right-11 top-1.5 h-9 w-9 rounded-full grid place-items-center text-neutral-500 hover:text-neutral-700"
+                  aria-label="Clear search"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+              {/* Search */}
               <button
                 onClick={searchNow}
                 className="absolute right-1 top-1.5 h-9 w-9 rounded-full grid place-items-center bg-orange-500 hover:bg-orange-600 transition text-white"
                 aria-label="Search"
               >
-                <Search className="h-5 w-5" />
+                {state.loading ? (
+                  <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                  </svg>
+                ) : (
+                  <Search className="h-5 w-5" />
+                )}
               </button>
             </div>
           </div>
@@ -254,7 +307,7 @@ function exportCSV(items) {
       row
         .map((cell) => {
           const v = String(cell ?? "");
-          return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+          return /[\",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
         })
         .join(",")
     )
