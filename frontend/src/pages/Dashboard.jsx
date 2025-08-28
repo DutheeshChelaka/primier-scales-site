@@ -1,5 +1,6 @@
 // Dashboard.jsx
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Search,
   FilePlus2,
@@ -51,6 +52,7 @@ export default function Dashboard() {
         credentials: "include",
       });
     } finally {
+      // can also navigate with react-router, but hard redirect is fine for logout
       window.location.href = "/login";
     }
   };
@@ -172,9 +174,9 @@ export default function Dashboard() {
 /* ----------------- Tile ----------------- */
 function DashTile({ idx, href, icon, label, subtitle, count }) {
   return (
-    <a
+    <Link
       data-tile={idx}
-      href={href}
+      to={href}
       className={[
         "group relative block overflow-hidden rounded-3xl",
         "bg-white ring-1 ring-neutral-200/80 shadow-md p-8",
@@ -218,6 +220,6 @@ function DashTile({ idx, href, icon, label, subtitle, count }) {
 
       {/* arrow */}
       <ChevronRight className="absolute right-4 bottom-4 h-5 w-5 text-neutral-300 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-500" />
-    </a>
+    </Link>
   );
 }
