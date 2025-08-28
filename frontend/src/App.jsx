@@ -6,8 +6,8 @@ import {
   Route,
   Navigate,
   useNavigate,
-  Link,
 } from "react-router-dom";
+
 import LoadingScreen from "./components/LoadingScreen";
 import LoginCard from "./pages/login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -17,6 +17,8 @@ import DeliveredRepairs from "./pages/repairs/DeliveredRepairs.jsx";
 import FinishedRepairs from "./pages/repairs/FinishedRepairs.jsx";
 import BatteryRepairs from "./pages/repairs/BatteryRepairs.jsx";
 import FindCustomer from "./pages/customers/FindCustomer.jsx";
+import JobDetails from "./pages/repairs/JobDetails.jsx"; // NEW
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 /* -------------- Auth wrappers -------------- */
@@ -95,27 +97,6 @@ function SplashOnce({ children, ms = 1500 }) {
   return show ? <LoadingScreen /> : children;
 }
 
-/* -------------- Placeholder Pending page -------------- */
-/* Replace with your real list when ready */
-function RepairsPending() {
-  return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-xl font-semibold">Pending Repairs</h1>
-        <Link
-          to="/repairs/new"
-          className="rounded-lg bg-orange-600 text-white px-4 py-2 font-medium hover:bg-orange-700"
-        >
-          + New
-        </Link>
-      </div>
-      <p className="text-neutral-600">
-        TODO: fetch and list pending repairs here.
-      </p>
-    </div>
-  );
-}
-
 /* -------------- App Routes -------------- */
 
 export default function App() {
@@ -180,6 +161,18 @@ export default function App() {
             </Protected>
           }
         />
+
+        {/* NEW: Job Details (navigates from Job ID / Customer / Phone) */}
+        <Route
+          path="/repairs/:jobId"
+          element={
+            <Protected>
+              <JobDetails />
+            </Protected>
+          }
+        />
+
+        {/* Battery */}
         <Route
           path="/battery"
           element={
@@ -188,6 +181,8 @@ export default function App() {
             </Protected>
           }
         />
+
+        {/* Customers */}
         <Route
           path="/customers/find"
           element={
