@@ -28,9 +28,6 @@ frontend/dist/
 backend/.env*
 frontend/.env*
 
-# Backend runtime uploads
-backend/uploads/
-
 # Editor & OS junk
 .vscode/*
 !.vscode/extensions.json
@@ -48,8 +45,7 @@ backend/uploads/
 *.tgz
 
 # Lock files (optional)
-# Keep lock files for consistent installs across team
-# Uncomment below if you want to ignore them
+# Uncomment if you don’t want lock files in repo
 # package-lock.json
 # yarn.lock
 # pnpm-lock.yaml
