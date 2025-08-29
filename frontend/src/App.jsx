@@ -6,7 +6,9 @@ import {
   Route,
   Navigate,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 
 import LoadingScreen from "./components/LoadingScreen";
 import LoginCard from "./pages/login.jsx";
@@ -102,99 +104,122 @@ function SplashOnce({ children, ms = 1500 }) {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* Root: splash (once) → protected dashboard */}
-        <Route
-          path="/"
-          element={
-            <SplashOnce ms={1500}>
-              <Protected>
-                <Dashboard />
-              </Protected>
-            </SplashOnce>
-          }
-        />
-
-        {/* Auth */}
-        <Route path="/login" element={<LoginPage />} />
-
-        {/* Main dashboard */}
-        <Route
-          path="/dashboard"
-          element={
-            <Protected>
-              <Dashboard />
-            </Protected>
-          }
-        />
-
-        {/* Repairs */}
-        <Route
-          path="/repairs/new"
-          element={
-            <Protected>
-              <InsertDetails />
-            </Protected>
-          }
-        />
-        <Route
-          path="/repairs/pending"
-          element={
-            <Protected>
-              <PendingRepairs />
-            </Protected>
-          }
-        />
-        <Route
-          path="/repairs/delivered"
-          element={
-            <Protected>
-              <DeliveredRepairs />
-            </Protected>
-          }
-        />
-        <Route
-          path="/repairs/finished"
-          element={
-            <Protected>
-              <FinishedRepairs />
-            </Protected>
-          }
-        />
-
-        {/* NEW: Job Details (navigates from Job ID / Customer / Phone) */}
-        <Route
-          path="/repairs/:jobId"
-          element={
-            <Protected>
-              <JobDetails />
-            </Protected>
-          }
-        />
-
-        {/* Battery */}
-        <Route
-          path="/battery"
-          element={
-            <Protected>
-              <BatteryRepairs />
-            </Protected>
-          }
-        />
-
-        {/* Customers */}
-        <Route
-          path="/customers/find"
-          element={
-            <Protected>
-              <FindCustomer />
-            </Protected>
-          }
-        />
-
-        {/* Catch-all to dashboard (protected) */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+      <AnimatedRoutes />
     </BrowserRouter>
+  );
+}
+
+// Animated Routes wrapper
+function AnimatedRoutes() {
+  const location = useLocation();
+
+  return (
+    <>
+      {/* Page transitions */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          transition={{ duration: 0.3, ease: "easeInOut" }}
+          className="min-h-screen bg-gray-50"
+        >
+          <Routes location={location}>
+            {/* Root: splash (once) → protected dashboard */}
+            <Route
+              path="/"
+              element={
+                <SplashOnce ms={1500}>
+                  <Protected>
+                    <Dashboard />
+                  </Protected>
+                </SplashOnce>
+              }
+            />
+
+            {/* Auth */}
+            <Route path="/login" element={<LoginPage />} />
+
+            {/* Main dashboard */}
+            <Route
+              path="/dashboard"
+              element={
+                <Protected>
+                  <Dashboard />
+                </Protected>
+              }
+            />
+
+            {/* Repairs */}
+            <Route
+              path="/repairs/new"
+              element={
+                <Protected>
+                  <InsertDetails />
+                </Protected>
+              }
+            />
+            <Route
+              path="/repairs/pending"
+              element={
+                <Protected>
+                  <PendingRepairs />
+                </Protected>
+              }
+            />
+            <Route
+              path="/repairs/delivered"
+              element={
+                <Protected>
+                  <DeliveredRepairs />
+                </Protected>
+              }
+            />
+            <Route
+              path="/repairs/finished"
+              element={
+                <Protected>
+                  <FinishedRepairs />
+                </Protected>
+              }
+            />
+
+            {/* Job Details (navigates from Job ID / Customer / Phone) */}
+            <Route
+              path="/repairs/:jobId"
+              element={
+                <Protected>
+                  <JobDetails />
+                </Protected>
+              }
+            />
+
+            {/* Battery */}
+            <Route
+              path="/battery"
+              element={
+                <Protected>
+                  <BatteryRepairs />
+                </Protected>
+              }
+            />
+
+            {/* Customers */}
+            <Route
+              path="/customers/find"
+              element={
+                <Protected>
+                  <FindCustomer />
+                </Protected>
+              }
+            />
+
+            {/* Catch-all to dashboard (protected) */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </motion.div>
+      </AnimatePresence>
+    </>
   );
 }
