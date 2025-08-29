@@ -31,7 +31,7 @@ app.use(
     credentials: true,
   })
 );
-app.options("*", cors({ origin: ORIGINS, credentials: true }));
+
 
 app.use(cookieParser());
 app.use(morgan("dev"));
