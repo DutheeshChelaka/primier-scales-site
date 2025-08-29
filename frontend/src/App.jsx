@@ -19,7 +19,8 @@ import DeliveredRepairs from "./pages/repairs/DeliveredRepairs.jsx";
 import FinishedRepairs from "./pages/repairs/FinishedRepairs.jsx";
 import BatteryRepairs from "./pages/repairs/BatteryRepairs.jsx";
 import FindCustomer from "./pages/customers/FindCustomer.jsx";
-import JobDetails from "./pages/repairs/JobDetails.jsx"; // NEW
+import JobDetails from "./pages/repairs/JobDetails.jsx";
+import EditRepair from "./pages/repairs/EditRepair.jsx"; // NEW
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -185,12 +186,22 @@ function AnimatedRoutes() {
               }
             />
 
-            {/* Job Details (navigates from Job ID / Customer / Phone) */}
+            {/* Job Details */}
             <Route
               path="/repairs/:jobId"
               element={
                 <Protected>
                   <JobDetails />
+                </Protected>
+              }
+            />
+
+            {/* Edit Repair (NEW) */}
+            <Route
+              path="/repairs/:jobId/edit"
+              element={
+                <Protected>
+                  <EditRepair />
                 </Protected>
               }
             />

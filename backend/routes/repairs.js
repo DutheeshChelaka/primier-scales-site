@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import fs from "node:fs";
 import { query } from "../config/db.js";
 import { uploadPhotos } from "../middleware/upload.js";
 
@@ -12,7 +13,7 @@ const BASE = String(
   process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 8080}`
 ).replace(/\/+$/, "");
 
-// ------------ helpers ------------
+/* ---------------- helpers ---------------- */
 const isPhone = (v) => /^\+?\d{9,15}$/.test((v || "").trim());
 const toAmount = (v) => {
   const raw = String(v ?? "").replace(/[^\d.]/g, "");
@@ -48,14 +49,34 @@ function shapeRow(r) {
   return { ...r, photos: photos_enh, photos_abs };
 }
 
-// ------------ routes ------------
+/* ---- detect price column (price_lkr vs price) ---- */
+let PRICE_COL = "price_lkr";
+let priceColChecked = false;
+async function ensurePriceColumn() {
+  if (priceColChecked) return PRICE_COL;
+  const { rows } = await query(
+    `SELECT column_name
+       FROM information_schema.columns
+      WHERE table_name='repairs' AND column_name IN ('price_lkr','price')`
+  );
+  const names = rows.map((r) => r.column_name);
+  if (names.includes("price_lkr")) PRICE_COL = "price_lkr";
+  else if (names.includes("price")) PRICE_COL = "price";
+  priceColChecked = true;
+  return PRICE_COL;
+}
 
-// POST /api/repairs  (multipart: "payload" JSON + "photos"[] files)
+/* ---------------- routes ---------------- */
+
+/* CREATE: POST /api/repairs  (multipart: "payload" JSON + "photos"[] files) */
 router.post("/", async (req, res, next) => {
   try {
     const id = randomUUID();
     // tell multer to store under /uploads/repairs/<id>
     req._uploadSubdir = path.join("repairs", id);
+
+    // make sure we know which price column exists
+    await ensurePriceColumn();
 
     uploadPhotos(req, res, async (err) => {
       if (err) return next(err);
@@ -92,11 +113,21 @@ router.post("/", async (req, res, next) => {
         return res.status(422).json({ ok: false, errors });
       }
 
-      await query(
-        `INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, price_lkr, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now(), now())`,
-        [id, customerName.trim(), scaleDetails.trim(), phone.trim(), service, complaint.trim(), status, price_lkr]
-      );
+      // dynamic price column
+      const sql = `
+        INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, ${PRICE_COL}, created_at, updated_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now(), now())
+      `;
+      await query(sql, [
+        id,
+        customerName.trim(),
+        scaleDetails.trim(),
+        phone.trim(),
+        service,
+        complaint.trim(),
+        status,
+        price_lkr,
+      ]);
 
       // save photo metadata
       const basePublic = `/uploads/${req._uploadSubdir.replace(/\\/g, "/")}`;
@@ -122,7 +153,7 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-// GET /api/repairs?status=...
+/* LIST: GET /api/repairs?status=... */
 router.get("/", async (req, res, next) => {
   try {
     const { status } = req.query;
@@ -154,7 +185,7 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-// GET /api/repairs/:id
+/* READ ONE: GET /api/repairs/:id */
 router.get("/:id", async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -174,6 +205,115 @@ router.get("/:id", async (req, res, next) => {
     res.json({ ok: true, item: shapeRow(rows[0]) });
   } catch (e) {
     next(e);
+  }
+});
+
+/* UPDATE: PUT /api/repairs/:id */
+router.put("/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await ensurePriceColumn();
+
+    const {
+      customerName,
+      scaleDetails,
+      phone,
+      service,   // 'repair' | 'battery'
+      complaint,
+      status,    // 'pending' | 'delivered' | 'finished'
+      price,
+    } = req.body || {};
+
+    const errors = {};
+    if (!customerName?.trim()) errors.customerName = "Customer name is required.";
+    if (!scaleDetails?.trim()) errors.scaleDetails = "Scale details are required.";
+    if (!isPhone(phone)) errors.phone = "Invalid phone.";
+    if (!["repair", "battery"].includes(service)) errors.service = "Invalid service.";
+    if (!complaint?.trim()) errors.complaint = "Complaint is required.";
+    if (!["pending", "delivered", "finished"].includes(status)) errors.status = "Invalid status.";
+    let price_lkr = 0;
+    try { price_lkr = toAmount(price); } catch { errors.price = "Price must be a number."; }
+    if (Object.keys(errors).length) return res.status(422).json({ ok: false, errors });
+
+    const sql = `
+      UPDATE repairs
+         SET customer_name=$1,
+             scale_details=$2,
+             phone=$3,
+             service=$4,
+             complaint=$5,
+             status=$6,
+             ${PRICE_COL}=$7,
+             updated_at=now()
+       WHERE id=$8
+    `;
+    const { rowCount } = await query(sql, [
+      customerName.trim(),
+      scaleDetails.trim(),
+      phone.trim(),
+      service,
+      complaint.trim(),
+      status,
+      price_lkr,
+      id,
+    ]);
+    if (!rowCount) return res.status(404).json({ ok: false, error: "Not found" });
+
+    const { rows } = await query(
+      `SELECT r.*,
+              COALESCE(json_agg(jsonb_build_object('id', p.id, 'url', p.url, 'bytes', p.bytes))
+               FILTER (WHERE p.id IS NOT NULL), '[]') AS photos
+         FROM repairs r
+         LEFT JOIN repair_photos p ON p.repair_id = r.id
+        WHERE r.id = $1
+        GROUP BY r.id`,
+      [id]
+    );
+    res.json({ ok: true, item: shapeRow(rows[0]) });
+  } catch (e) {
+    // bubble up the real DB error so FE can show it
+    console.error("PUT /api/repairs/:id error:", e);
+    res.status(500).json({ ok: false, error: e?.message || "Server error" });
+  }
+});
+
+/* DELETE: DELETE /api/repairs/:id */
+router.delete("/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    // fetch photos for file deletion
+    let photosRes = { rows: [] };
+    try {
+      photosRes = await query(
+        `SELECT id, path FROM repair_photos WHERE repair_id=$1`,
+        [id]
+      );
+    } catch (e) {
+      // table might not exist in older schema — ignore
+    }
+
+    // delete photos first (FK safe)
+    try {
+      await query(`DELETE FROM repair_photos WHERE repair_id=$1`, [id]);
+    } catch {}
+
+    // delete repair
+    const { rowCount } = await query(`DELETE FROM repairs WHERE id=$1`, [id]);
+    if (!rowCount) return res.status(404).json({ ok: false, error: "Not found" });
+
+    // delete files (best-effort)
+    for (const p of photosRes.rows || []) {
+      try { if (p.path) fs.unlinkSync(p.path); } catch {}
+    }
+    // delete folder
+    const dir = path.join(process.env.UPLOAD_DIR || "uploads", "repairs", id);
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("DELETE /api/repairs/:id error:", e);
+    res.status(500).json({ ok: false, error: e?.message || "Server error" });
   }
 });
 
