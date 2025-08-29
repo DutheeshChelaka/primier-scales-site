@@ -7,7 +7,12 @@ import { uploadPhotos } from "../middleware/upload.js";
 
 const router = Router();
 
-// Helpers
+// Build absolute URLs with BACKEND_URL (fallback to http://localhost:PORT)
+const BASE = String(
+  process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 8080}`
+).replace(/\/+$/, "");
+
+// ------------ helpers ------------
 const isPhone = (v) => /^\+?\d{9,15}$/.test((v || "").trim());
 const toAmount = (v) => {
   const raw = String(v ?? "").replace(/[^\d.]/g, "");
@@ -17,15 +22,41 @@ const toAmount = (v) => {
   return Math.round(n * 100) / 100;
 };
 
-// POST /api/repairs  (expects multipart/form-data with "payload" JSON + images as "photos")
+// normalize whatever is saved (relative path, windows path, etc.) to absolute URL
+function toAbsUrl(u) {
+  if (!u) return null;
+  let s = String(u).trim().replace(/\\/g, "/");
+  if (/^https?:\/\//i.test(s)) return s;
+  const i = s.toLowerCase().indexOf("/uploads/");
+  if (i >= 0) s = s.slice(i);
+  if (!s.startsWith("/")) s = `/${s}`;
+  if (!s.startsWith("/uploads/")) s = `/uploads${s}`;
+  return `${BASE}${s}`;
+}
+
+// shape a DB row so FE can use absolute photos easily
+function shapeRow(r) {
+  const photos = Array.isArray(r.photos) ? r.photos.filter(Boolean) : [];
+  const photos_abs = photos
+    .map((p) => (p && p.url ? toAbsUrl(p.url) : null))
+    .filter(Boolean);
+  // also keep abs_url beside each photo object for convenience
+  const photos_enh = photos.map((p) => ({
+    ...p,
+    abs_url: p?.url ? toAbsUrl(p.url) : null,
+  }));
+  return { ...r, photos: photos_enh, photos_abs };
+}
+
+// ------------ routes ------------
+
+// POST /api/repairs  (multipart: "payload" JSON + "photos"[] files)
 router.post("/", async (req, res, next) => {
   try {
-    // 1) Parse payload JSON first (we must read multipart body with multer, but we also need the repair-id folder)
-    // We'll generate the id & set an upload subfolder so multer writes into /uploads/repairs/<id>
     const id = randomUUID();
+    // tell multer to store under /uploads/repairs/<id>
     req._uploadSubdir = path.join("repairs", id);
 
-    // Run multer
     uploadPhotos(req, res, async (err) => {
       if (err) return next(err);
 
@@ -33,84 +64,57 @@ router.post("/", async (req, res, next) => {
       try {
         payload = JSON.parse(req.body.payload || "{}");
       } catch {
-        return res
-          .status(400)
-          .json({ ok: false, error: "Invalid JSON payload" });
+        return res.status(400).json({ ok: false, error: "Invalid JSON payload" });
       }
 
-      // 2) Validate
       const {
         customerName,
         scaleDetails,
         phone,
-        service, // 'repair' | 'battery'
+        service,    // 'repair' | 'battery'
         complaint,
-        status, // 'pending' | 'delivered' | 'finished'
-        price, // number
+        status,     // 'pending' | 'delivered' | 'finished'
+        price,
       } = payload;
 
       const errors = {};
-      if (!customerName?.trim())
-        errors.customerName = "Customer name is required.";
-      if (!scaleDetails?.trim())
-        errors.scaleDetails = "Scale details are required.";
+      if (!customerName?.trim()) errors.customerName = "Customer name is required.";
+      if (!scaleDetails?.trim()) errors.scaleDetails = "Scale details are required.";
       if (!isPhone(phone)) errors.phone = "Invalid phone.";
-      if (!["repair", "battery"].includes(service))
-        errors.service = "Invalid service.";
+      if (!["repair", "battery"].includes(service)) errors.service = "Invalid service.";
       if (!complaint?.trim()) errors.complaint = "Complaint is required.";
-      if (!["pending", "delivered", "finished"].includes(status))
-        errors.status = "Invalid status.";
+      if (!["pending", "delivered", "finished"].includes(status)) errors.status = "Invalid status.";
 
       let price_lkr = 0;
-      try {
-        price_lkr = toAmount(price);
-      } catch {
-        errors.price = "Price must be a number.";
-      }
+      try { price_lkr = toAmount(price); } catch { errors.price = "Price must be a number."; }
 
       if (Object.keys(errors).length) {
         return res.status(422).json({ ok: false, errors });
       }
 
-      // 3) Insert into DB
-      const nowCols = "created_at, updated_at";
       await query(
-        `INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, price_lkr, ${nowCols})
+        `INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, price_lkr, created_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now(), now())`,
-        [
-          id,
-          customerName.trim(),
-          scaleDetails.trim(),
-          phone.trim(),
-          service,
-          complaint.trim(),
-          status,
-          price_lkr,
-        ]
+        [id, customerName.trim(), scaleDetails.trim(), phone.trim(), service, complaint.trim(), status, price_lkr]
       );
 
-      // 4) Save photos metadata (if any)
+      // save photo metadata
       const basePublic = `/uploads/${req._uploadSubdir.replace(/\\/g, "/")}`;
       const files = Array.isArray(req.files) ? req.files : [];
       if (files.length) {
-        const rows = [];
-        for (const f of files) {
-          const photoId = randomUUID();
-          const publicUrl = `${basePublic}/${encodeURIComponent(
-            path.basename(f.path)
-          )}`;
-          rows.push(
-            query(
+        await Promise.all(
+          files.map((f) => {
+            const photoId = randomUUID();
+            const publicUrl = `${basePublic}/${encodeURIComponent(path.basename(f.path))}`;
+            return query(
               `INSERT INTO repair_photos (id, repair_id, url, path, bytes, created_at)
-             VALUES ($1,$2,$3,$4,$5, now())`,
+               VALUES ($1,$2,$3,$4,$5, now())`,
               [photoId, id, publicUrl, f.path, f.size]
-            )
-          );
-        }
-        await Promise.all(rows);
+            );
+          })
+        );
       }
 
-      // 5) Respond with created resource (minimal)
       res.status(201).json({ ok: true, id });
     });
   } catch (e) {
@@ -118,21 +122,23 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-// GET /api/repairs?status=pending|delivered|finished  (list)
+// GET /api/repairs?status=...
 router.get("/", async (req, res, next) => {
   try {
     const { status } = req.query;
     const params = [];
     let where = "";
-    if (status && ["pending", "delivered", "finished"].includes(status)) {
-      params.push(status);
+    if (status && ["pending", "delivered", "finished"].includes(String(status).toLowerCase())) {
+      params.push(String(status).toLowerCase());
       where = "WHERE r.status = $1";
     }
 
     const { rows } = await query(
-      `SELECT r.*, 
-              COALESCE(json_agg(jsonb_build_object('id', p.id, 'url', p.url, 'bytes', p.bytes))
-                       FILTER (WHERE p.id IS NOT NULL), '[]') AS photos
+      `SELECT r.*,
+              COALESCE(
+                json_agg(jsonb_build_object('id', p.id, 'url', p.url, 'bytes', p.bytes))
+                FILTER (WHERE p.id IS NOT NULL), '[]'
+              ) AS photos
          FROM repairs r
          LEFT JOIN repair_photos p ON p.repair_id = r.id
         ${where}
@@ -142,29 +148,30 @@ router.get("/", async (req, res, next) => {
       params
     );
 
-    res.json({ ok: true, items: rows });
+    res.json({ ok: true, items: rows.map(shapeRow) });
   } catch (e) {
     next(e);
   }
 });
 
-// GET /api/repairs/:id  (single)
+// GET /api/repairs/:id
 router.get("/:id", async (req, res, next) => {
   try {
     const { id } = req.params;
     const { rows } = await query(
-      `SELECT r.*, 
-              COALESCE(json_agg(jsonb_build_object('id', p.id, 'url', p.url, 'bytes', p.bytes))
-                       FILTER (WHERE p.id IS NOT NULL), '[]') AS photos
+      `SELECT r.*,
+              COALESCE(
+                json_agg(jsonb_build_object('id', p.id, 'url', p.url, 'bytes', p.bytes))
+                FILTER (WHERE p.id IS NOT NULL), '[]'
+              ) AS photos
          FROM repairs r
          LEFT JOIN repair_photos p ON p.repair_id = r.id
         WHERE r.id = $1
         GROUP BY r.id`,
       [id]
     );
-    if (!rows.length)
-      return res.status(404).json({ ok: false, error: "Not found" });
-    res.json({ ok: true, item: rows[0] });
+    if (!rows.length) return res.status(404).json({ ok: false, error: "Not found" });
+    res.json({ ok: true, item: shapeRow(rows[0]) });
   } catch (e) {
     next(e);
   }

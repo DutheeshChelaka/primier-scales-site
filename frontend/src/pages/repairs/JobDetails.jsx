@@ -1,30 +1,35 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import {
-  ArrowLeft, Phone, User, Scale, FileText, Image as ImageIcon,
-} from "lucide-react";
+import { ArrowLeft, Phone, User, Scale, FileText, Image as ImageIcon } from "lucide-react";
 import logo2 from "../../assets/logo2.png";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 const STATUS_UI = {
-  finished:  { label: "Finished",  dot: "bg-red-500",    pill: "text-red-700 bg-red-50 ring-red-200" },
-  delivered: { label: "Delivered", dot: "bg-green-500",  pill: "text-green-700 bg-green-50 ring-green-200" },
-  pending:   { label: "Pending",   dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
+  finished: { label: "Finished", dot: "bg-red-500", pill: "text-red-700 bg-red-50 ring-red-200" },
+  delivered: { label: "Delivered", dot: "bg-green-500", pill: "text-green-700 bg-green-50 ring-green-200" },
+  pending: { label: "Pending", dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
 };
+
+// fallback normalizer (used only if API didn't return absolute URLs)
+function toAbsoluteUrl(p) {
+  if (!p) return null;
+  let s = String(p).trim().replace(/\\/g, "/");
+  if (/^https?:\/\//i.test(s)) return s;
+  const i = s.toLowerCase().indexOf("/uploads/");
+  if (i >= 0) s = s.slice(i);
+  if (!s.startsWith("/")) s = `/${s}`;
+  if (!s.startsWith("/uploads/")) s = `/uploads${s}`;
+  return `${API_URL}${s}`;
+}
 
 export default function JobDetails() {
   const { jobId } = useParams();
   const navigate = useNavigate();
 
-  const [state, setState] = useState({
-    loading: true,
-    error: "",
-    item: null,
-  });
+  const [state, setState] = useState({ loading: true, error: "", item: null });
   const [idx, setIdx] = useState(0);
 
-  // fetch job by id
   useEffect(() => {
     const ctl = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
@@ -40,20 +45,26 @@ export default function JobDetails() {
     return () => ctl.abort();
   }, [jobId]);
 
-  const photos = useMemo(() => {
-    const it = state.item || {};
-    // accept several possible field names
-    return (
-      it.photos ||
-      it.images ||
-      it.image_urls ||
-      (it.photo1 || it.photo2 || it.photo3 || it.photo4
-        ? [it.photo1, it.photo2, it.photo3, it.photo4].filter(Boolean)
-        : [])
-    );
-  }, [state.item]);
-
   const s = state.item || {};
+
+  // prefer server-provided absolute URLs; fallback to any photo fields
+  const photos = useMemo(() => {
+    if (Array.isArray(s.photos_abs) && s.photos_abs.length) return s.photos_abs;
+
+    // your list API now returns photos as [{id, url, bytes, abs_url}]
+    if (Array.isArray(s.photos) && s.photos.length) {
+      const fromObjects = s.photos.map((p) => p?.abs_url || p?.url).filter(Boolean);
+      if (fromObjects.length) return fromObjects.map(toAbsoluteUrl);
+    }
+
+    const fallback =
+      s.images ||
+      s.image_urls ||
+      (s.photo1 || s.photo2 || s.photo3 || s.photo4 ? [s.photo1, s.photo2, s.photo3, s.photo4] : []);
+    const list = Array.isArray(fallback) ? fallback : [fallback];
+    return list.filter(Boolean).map(toAbsoluteUrl);
+  }, [s]);
+
   const statusMeta =
     STATUS_UI[s.status?.toLowerCase?.()] ||
     { label: s.status || "Unknown", dot: "bg-neutral-400", pill: "text-neutral-700 bg-neutral-50 ring-neutral-200" };
@@ -104,7 +115,7 @@ export default function JobDetails() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Customer Card */}
+          {/* Customer */}
           <section className="bg-white rounded-2xl shadow-sm p-4">
             <h2 className="font-semibold flex items-center gap-2 mb-3">
               <User className="h-5 w-5" /> Customer
@@ -124,14 +135,15 @@ export default function JobDetails() {
             )}
           </section>
 
-          {/* Photo Viewer */}
+          {/* Photos */}
           <section className="bg-white rounded-2xl shadow-sm p-4">
             {photos.length > 0 ? (
               <div className="flex flex-col items-center">
                 <img
-                  src={photos[Math.min(idx, photos.length - 1)]}
+                  src={toAbsoluteUrl(photos[Math.min(idx, photos.length - 1)])}
                   alt="Job photo"
                   className="h-64 object-contain rounded-lg"
+                  onError={(e) => (e.currentTarget.style.opacity = "0.4")}
                 />
                 <div className="mt-2 text-sm text-neutral-600">
                   {Math.min(idx + 1, photos.length)} of {photos.length}
@@ -141,12 +153,12 @@ export default function JobDetails() {
                     <button
                       key={i}
                       onClick={() => setIdx(i)}
-                      className={[
-                        "h-14 w-14 border rounded-md overflow-hidden",
-                        i === idx ? "ring-2 ring-orange-500" : "opacity-80 hover:opacity-100",
-                      ].join(" ")}
+                      className={`h-14 w-14 border rounded-md overflow-hidden ${
+                        i === idx ? "ring-2 ring-orange-500" : "opacity-80 hover:opacity-100"
+                      }`}
+                      title={`Photo ${i + 1}`}
                     >
-                      <img src={p} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                      <img src={toAbsoluteUrl(p)} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -161,19 +173,18 @@ export default function JobDetails() {
             )}
           </section>
 
-          {/* Scale Details */}
+          {/* Scale */}
           <section className="bg-white rounded-2xl shadow-sm p-4">
             <h2 className="font-semibold flex items-center gap-2 mb-3">
               <Scale className="h-5 w-5" /> Scale Details
             </h2>
             <div className="space-y-1 text-neutral-800">
               <div>{s.scale_details || "-"}</div>
-              {/* optional split if you later store brand/model/capacity separately */}
               {s.capacity && <div>Capacity: {s.capacity}</div>}
             </div>
           </section>
 
-          {/* Job Summary */}
+          {/* Summary */}
           <section className="bg-white rounded-2xl shadow-sm p-4">
             <h2 className="font-semibold flex items-center gap-2 mb-3">
               <FileText className="h-5 w-5" /> Job Summary
@@ -184,20 +195,13 @@ export default function JobDetails() {
           </section>
         </div>
 
-        {/* bottom actions (optional) */}
         <div className="mt-6 flex items-center justify-between">
           <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-neutral-700 hover:text-neutral-900">
             <ArrowLeft className="h-5 w-5" /> Back
           </button>
-
-          <div className="flex gap-3">
-            <Link
-              to={`/repairs/new?from=${s.id}`}
-              className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 font-medium"
-            >
-              New Job
-            </Link>
-          </div>
+          <Link to={`/repairs/new?from=${s.id}`} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 font-medium">
+            New Job
+          </Link>
         </div>
       </main>
     </div>
