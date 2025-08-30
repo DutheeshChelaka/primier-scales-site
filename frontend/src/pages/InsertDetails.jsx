@@ -1,4 +1,4 @@
-// InsertDetails.jsx
+// src/pages/InsertDetails.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   Clock,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import logo from "../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -29,10 +30,10 @@ export default function InsertDetails() {
     customerName: "",
     scaleDetails: "",
     phone: "",
-    service: "repair", // "repair" | "battery"
+    service: "repair",
     complaint: "",
-    status: "pending", // "pending" | "delivered" | "finished"
-    price: "", // string for input; converted to number on submit
+    status: "pending",
+    price: "",
   });
   const [photos, setPhotos] = useState([]); // File[]
   const [errors, setErrors] = useState({});
@@ -62,17 +63,16 @@ export default function InsertDetails() {
   const onChange = (key) => (ev) =>
     setForm((f) => ({ ...f, [key]: ev.target.value }));
 
-  // format price nicely on blur, keep input pleasant while typing
+  const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
+  const formatCurrency = (n) =>
+    new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
+
   const onPriceBlur = () => {
     const raw = stripNonNumeric(form.price);
     if (raw === "") return setForm((f) => ({ ...f, price: "" }));
     const num = Number(raw);
     if (!isNaN(num)) setForm((f) => ({ ...f, price: formatCurrency(num) }));
   };
-
-  const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
-  const formatCurrency = (n) =>
-    new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
 
   /* ---------------- Photos ---------------- */
   const onPickFiles = (files) => {
@@ -99,6 +99,33 @@ export default function InsertDetails() {
     () => () => previews.forEach((p) => URL.revokeObjectURL(p.url)),
     [previews]
   );
+
+  /* ---------------- Toast ---------------- */
+  function showToast(message) {
+    const node = document.createElement("div");
+    node.setAttribute("role", "status");
+    node.style.position = "fixed";
+    node.style.bottom = "24px";
+    node.style.right = "24px";
+    node.style.zIndex = "9999";
+    node.style.pointerEvents = "none";
+    node.innerHTML = `
+      <div class="pointer-events-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 px-4 py-3 flex items-center gap-3 animate-[toastIn_.25s_ease-out]">
+        <style>
+          @keyframes toastIn { from { opacity:0; transform: translateY(8px)} to { opacity:1; transform: translateY(0)} }
+          @keyframes toastOut { to { opacity:0; transform: translateY(8px)} }
+        </style>
+        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white">✓</span>
+        <span class="text-sm font-medium text-neutral-800">${message}</span>
+      </div>
+    `;
+    document.body.appendChild(node);
+    setTimeout(() => {
+      const box = node.firstElementChild;
+      if (box) box.style.animation = "toastOut .2s ease-in forwards";
+      setTimeout(() => node.remove(), 220);
+    }, 3000);
+  }
 
   /* ---------------- Submit ---------------- */
   const onSubmit = async (e) => {
@@ -131,8 +158,8 @@ export default function InsertDetails() {
       });
       if (!res.ok) throw new Error("Failed");
 
-      // ✅ SPA navigation — no full reload, no splash showing again
-      navigate("/repairs/pending", { replace: true });
+      showToast("Save was completed");
+      navigate("/dashboard", { replace: true });
     } catch {
       setErrors((e) => ({ ...e, submit: "Saving failed. Please try again." }));
     } finally {
@@ -140,47 +167,54 @@ export default function InsertDetails() {
     }
   };
 
-  const complaintLen = form.complaint.length;
-
   return (
-    <div className="min-h-screen bg-neutral-100">
-      {/* Top bar */}
-      <div className="w-full bg-gradient-to-r from-orange-500 to-amber-500 shadow">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center gap-2 text-white/90 hover:text-white"
-          >
-            <ArrowLeft className="h-5 w-5" />
-            <span className="hidden sm:inline text-sm font-medium">Back</span>
-          </Link>
-          <img
-            src={logo}
-            alt="Primier Enterprises"
-            className="h-8 w-auto select-none bg-white/95 rounded-lg px-2 py-1 ring-1 ring-white/60 shadow-sm"
-            draggable={false}
-          />
-          <span className="w-16" />
+    <div className="min-h-screen relative">
+      <BackgroundFX />
+
+      {/* Fixed header — always visible */}
+      <div className="fixed inset-x-0 top-0 z-[100] text-white shadow-md border-b border-orange-500">
+        <div className="bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 text-white/90 hover:text-white drop-shadow"
+            >
+              <ArrowLeft className="h-5 w-5" />
+              <span className="hidden sm:inline text-sm font-medium">Back</span>
+            </Link>
+            <img
+              src={logo}
+              alt="Primier Enterprises"
+              className="h-9 w-auto select-none rounded-xl px-2 py-1 border border-white/50 bg-white/80 backdrop-blur shadow"
+              draggable={false}
+            />
+            <span className="w-16" />
+          </div>
         </div>
       </div>
 
-      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-8">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">
-          Insert Details
-        </h1>
+      {/* Larger card + low-dark border */}
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-24 pb-12 relative z-10">
+        <motion.h1
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="text-center text-3xl font-bold tracking-tight text-neutral-800 drop-shadow"
+        >
+          Insert Job Details
+        </motion.h1>
 
-        {/* Card */}
         <form
           noValidate
           onSubmit={onSubmit}
-          className="relative mt-8 rounded-3xl bg-white shadow-lg border border-neutral-200 p-6 sm:p-10"
+          className="relative mt-10 rounded-[28px] bg-white/85 backdrop-blur-xl shadow-2xl border border-neutral-300 p-10 sm:p-14"
         >
-          {/* Decorative subtle inner gradient frame */}
-          <div className="pointer-events-none absolute inset-0 rounded-3xl p-[1px] [mask:linear-gradient(#000,#000)_content-box,linear-gradient(#000,#000)] [mask-composite:exclude] bg-[linear-gradient(135deg,rgba(255,255,255,0.7),rgba(249,115,22,0.15),rgba(245,158,11,0.15),rgba(255,255,255,0.7))]" />
+          {/* Subtle inner gradient frame */}
+          <div className="pointer-events-none absolute inset-0 rounded-[28px] p-[1px] [mask:linear-gradient(#000,#000)_content-box,linear-gradient(#000,#000)] [mask-composite:exclude] bg-[linear-gradient(135deg,rgba(255,255,255,0.7),rgba(249,115,22,0.12),rgba(245,158,11,0.12),rgba(255,255,255,0.7))]" />
 
-          {/* Grid: Customer & Scale */}
+          {/* Customer & Scale */}
           <SectionTitle>Customer & Scale</SectionTitle>
-          <div className="mt-4 grid gap-6 md:grid-cols-2">
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
             <InputField
               label="Customer name"
               icon={<User2 className="h-4 w-4" />}
@@ -219,19 +253,13 @@ export default function InsertDetails() {
               placeholder="Describe the issue…"
               error={errors.complaint}
               rows={4}
-              footer={
-                <span className="text-xs text-neutral-400">
-                  {complaintLen}/500
-                </span>
-              }
               maxLength={500}
             />
           </div>
 
           {/* Job Details */}
-          <SectionTitle className="mt-8">Job Details</SectionTitle>
-          <div className="mt-4 grid gap-6 md:grid-cols-3">
-            {/* Service chips */}
+          <SectionTitle className="mt-10">Job Details</SectionTitle>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-neutral-700">
                 Service
@@ -254,7 +282,6 @@ export default function InsertDetails() {
               </div>
             </fieldset>
 
-            {/* Status segmented control (always one row) */}
             <fieldset className="md:col-span-2">
               <legend className="mb-2 text-sm font-medium text-neutral-700">
                 Status
@@ -280,7 +307,9 @@ export default function InsertDetails() {
                 </SegButton>
                 <SegButton
                   active={form.status === "finished"}
-                  onClick={() => setForm((f) => ({ ...f, status: "finished" }))}
+                  onClick={() =>
+                    setForm((f) => ({ ...f, status: "finished" }))
+                  }
                   color="red"
                   icon={<CheckCircle2 className="h-4 w-4" />}
                 >
@@ -305,53 +334,55 @@ export default function InsertDetails() {
           </div>
 
           {/* Photos */}
-          <SectionTitle className="mt-8">Scale Photos</SectionTitle>
-          <div className="mt-4">
-            <PhotoDropzone
-              onFiles={onPickFiles}
-              dragActive={dragActive}
-              setDragActive={setDragActive}
-              count={photos.length}
-            />
-            {previews.length > 0 && (
-              <ul className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {previews.map((p, i) => (
-                  <li key={i} className="relative group">
-                    <img
-                      src={p.url}
-                      alt={p.name}
-                      className="h-36 w-full rounded-xl object-cover ring-1 ring-neutral-200"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(i)}
-                      className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-red-600 shadow hover:bg-white"
-                      aria-label={`Remove ${p.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <SectionTitle className="mt-10">Scale Photos</SectionTitle>
+          <PhotoDropzone
+            onFiles={onPickFiles}
+            dragActive={dragActive}
+            setDragActive={setDragActive}
+            count={photos.length}
+          />
+          {previews.length > 0 && (
+            <ul className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {previews.map((p, i) => (
+                <li key={i} className="relative group">
+                  <img
+                    src={p.url}
+                    alt={p.name}
+                    className="h-36 w-full rounded-xl object-cover ring-1 ring-neutral-200 shadow"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-red-600 shadow hover:bg-white"
+                    aria-label={`Remove ${p.name}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {/* Submit */}
           {errors.submit && (
             <p className="mt-6 text-sm text-red-600">{errors.submit}</p>
           )}
-
-          <div className="mt-10 sticky bottom-4 flex justify-end gap-3">
+          <div className="mt-10 flex justify-end gap-3">
             <Link
               to="/dashboard"
               className="rounded-xl border px-6 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
             >
               Cancel
             </Link>
+
+            {/* Save button -> same color as "Add photos" (light-ish orange gradient) */}
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold shadow hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl h-11 px-6 text-white font-semibold shadow
+                         bg-gradient-to-tr from-orange-700 to-orange-500 hover:from-orange-700 hover:to-orange-600
+                         active:from-orange-800 active:to-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30
+                         disabled:opacity-40"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -362,10 +393,6 @@ export default function InsertDetails() {
             </button>
           </div>
         </form>
-
-        <p className="mt-8 text-center text-xs text-neutral-500">
-          © {new Date().getFullYear()} Primier Enterprises
-        </p>
       </main>
     </div>
   );
@@ -383,15 +410,7 @@ function SectionTitle({ children, className = "" }) {
   );
 }
 
-function InputField({
-  label,
-  icon,
-  error,
-  className = "",
-  inputRef,
-  footer,
-  ...props
-}) {
+function InputField({ label, icon, error, className = "", inputRef, ...props }) {
   return (
     <div className={className}>
       <label className="mb-2 block text-sm font-medium text-neutral-700">
@@ -405,29 +424,19 @@ function InputField({
           ref={inputRef}
           {...props}
           className={[
-            "h-11 w-full rounded-lg border bg-white ps-9 pe-3 text-sm outline-none",
-            "border-neutral-300 focus:ring-4 focus:ring-orange-500/20",
-            error ? "border-red-400 focus:ring-red-200" : "",
+            "h-11 w-full rounded-lg border bg-white/80 ps-9 pe-3 text-sm outline-none backdrop-blur focus:ring-4 transition",
+            error
+              ? "border-red-400 focus:ring-red-200"
+              : "border-neutral-300 focus:ring-orange-500/20",
           ].join(" ")}
         />
       </div>
-      <div className="mt-1 flex items-center justify-between">
-        {error ? <p className="text-xs text-red-600">{error}</p> : <span />}
-        {footer}
-      </div>
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
 
-function TextareaField({
-  label,
-  icon,
-  error,
-  className = "",
-  rows = 4,
-  footer,
-  ...props
-}) {
+function TextareaField({ label, icon, error, className = "", rows = 4, ...props }) {
   return (
     <div className={className}>
       <label className="mb-2 block text-sm font-medium text-neutral-700">
@@ -441,16 +450,14 @@ function TextareaField({
           rows={rows}
           {...props}
           className={[
-            "w-full rounded-lg border bg-white ps-9 pe-3 py-2 text-sm outline-none",
-            "border-neutral-300 focus:ring-4 focus:ring-orange-500/20",
-            error ? "border-red-400 focus:ring-red-200" : "",
+            "w-full rounded-lg border bg-white/80 ps-9 pe-3 py-2 text-sm outline-none backdrop-blur focus:ring-4 transition",
+            error
+              ? "border-red-400 focus:ring-red-200"
+              : "border-neutral-300 focus:ring-orange-500/20",
           ].join(" ")}
         />
       </div>
-      <div className="mt-1 flex items-center justify-between">
-        {error ? <p className="text-xs text-red-600">{error}</p> : <span />}
-        {footer}
-      </div>
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
@@ -461,10 +468,10 @@ function Chip({ active, onClick, children, icon }) {
       type="button"
       onClick={onClick}
       className={[
-        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition",
         active
           ? "bg-orange-600 text-white border-orange-600 shadow"
-          : "bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50",
+          : "bg-white/80 text-neutral-700 border-neutral-300 hover:bg-neutral-50",
       ].join(" ")}
     >
       {icon}
@@ -473,23 +480,19 @@ function Chip({ active, onClick, children, icon }) {
   );
 }
 
-/* Segmented control button for status */
 function SegButton({ active, onClick, children, icon, color }) {
   const map = {
     yellow: {
       base: "hover:bg-yellow-50 text-yellow-800",
       active: "bg-yellow-500 text-white",
-      border: "ring-yellow-300",
     },
     green: {
       base: "hover:bg-green-50 text-green-800",
       active: "bg-green-600 text-white",
-      border: "ring-green-300",
     },
     red: {
-      base: "hover:bg-red-50 text-red-800",
-      active: "bg-red-600 text-white",
-      border: "ring-red-300",
+      base: "hover:bg-rose-50 text-rose-800",
+      active: "bg-rose-600 text-white",
     },
   };
   const styles = active ? map[color].active : map[color].base;
@@ -511,14 +514,12 @@ function SegButton({ active, onClick, children, icon, color }) {
 
 function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
   const inputRef = useRef(null);
-
   const onDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
     onFiles(e.dataTransfer.files);
   };
-
   return (
     <div
       onDragOver={(e) => {
@@ -528,27 +529,26 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
       onDragLeave={() => setDragActive(false)}
       onDrop={onDrop}
       className={[
-        "relative rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
-        "bg-gradient-to-br from-orange-50 to-amber-50",
+        "relative rounded-2xl border-2 border-dashed p-10 text-center transition-colors",
+        "bg-white/70 backdrop-blur",
         dragActive ? "border-orange-500" : "border-orange-300",
       ].join(" ")}
     >
       <UploadCloud className="mx-auto h-8 w-8 text-orange-600" />
       <p className="mt-2 text-sm text-neutral-700">Insert Scale Photos</p>
-      <p className="text-xs text-neutral-500">
-        Drag & drop or click to upload (max 6)
-      </p>
+      <p className="text-xs text-neutral-500">Drag & drop or click to upload (max 6)</p>
 
+      {/* Reference color for Save button */}
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow ring-1 ring-neutral-200 hover:bg-neutral-50"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-gradient-to-tr from-orange-600 to-orange-500 text-white px-3 py-2 text-sm font-medium shadow hover:from-orange-700 hover:to-orange-600"
       >
         <Plus className="h-4 w-4" />
         Add photos
       </button>
 
-      {/* Count badge */}
+      {/* Count */}
       <span className="absolute right-3 top-3 rounded-full bg-orange-600 px-2 py-0.5 text-xs font-semibold text-white shadow">
         {count}/6
       </span>
@@ -562,5 +562,43 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
         onChange={(e) => onFiles(e.target.files)}
       />
     </div>
+  );
+}
+
+/* ---------------- Background FX ---------------- */
+function BackgroundFX() {
+  return (
+    <>
+      <style>{`
+        @keyframes gradientShift {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        .animate-gradient {
+          background: linear-gradient(270deg, #fde68a, #fff, #c7d2fe, #fbcfe8);
+          background-size: 600% 600%;
+          animation: gradientShift 20s ease infinite;
+        }
+        @keyframes twinkle {
+          0%,100% { opacity: 0.2; transform: scale(0.9);}
+          50% { opacity: 1; transform: scale(1.1);}
+        }
+        .sparkle {
+          position: absolute; width: 6px; height: 6px; border-radius: 50%;
+          background: white; box-shadow: 0 0 6px rgba(255,255,255,0.8);
+          animation: twinkle 3s infinite ease-in-out;
+        }
+      `}</style>
+
+      <div className="fixed inset-0 -z-50 animate-gradient" />
+      <div className="fixed -top-24 -left-24 w-[40rem] h-[40rem] rounded-full bg-orange-300/30 blur-[150px] animate-pulse -z-40" />
+      <div className="fixed top-1/2 -right-32 w-[35rem] h-[35rem] rounded-full bg-violet-300/30 blur-[140px] animate-pulse -z-40" />
+      <div className="fixed bottom-0 left-1/3 w-[25rem] h-[25rem] rounded-full bg-pink-300/20 blur-[120px] -z-40" />
+      <div className="sparkle top-[18%] left-[12%]" />
+      <div className="sparkle top-[38%] left-[70%]" />
+      <div className="sparkle top-[64%] left-[28%]" />
+      <div className="sparkle top-[80%] left-[82%]" />
+    </>
   );
 }

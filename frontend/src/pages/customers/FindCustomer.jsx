@@ -1,14 +1,31 @@
+// src/pages/repairs/FindCustomer.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Search, X } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import logo2 from "../../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 const STATUS_UI = {
-  finished: { label: "Finished", dot: "bg-red-500", pill: "text-red-700 bg-red-50 ring-red-200" },
-  delivered:{ label: "Delivered", dot: "bg-green-500", pill: "text-green-700 bg-green-50 ring-green-200" },
-  pending:  { label: "Pending",  dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
+  finished: {
+    label: "Finished",
+    dot: "bg-rose-700 shadow-[0_0_6px] shadow-rose-300",
+    pill:
+      "text-rose-800 border border-rose-200 bg-gradient-to-r from-rose-50 to-rose-100 ring-rose-200 shadow-md [box-shadow:inset_0_1px_3px_rgba(0,0,0,0.08)]",
+  },
+  delivered: {
+    label: "Delivered",
+    dot: "bg-emerald-700 shadow-[0_0_6px] shadow-emerald-300",
+    pill:
+      "text-emerald-800 border border-emerald-200 bg-gradient-to-r from-emerald-50 to-emerald-100 ring-emerald-200 shadow-md [box-shadow:inset_0_1px_3px_rgba(0,0,0,0.08)]",
+  },
+  pending: {
+    label: "Pending",
+    dot: "bg-amber-700 shadow-[0_0_6px] shadow-amber-300",
+    pill:
+      "text-amber-900 border border-amber-200 bg-gradient-to-r from-amber-50 to-amber-100 ring-amber-200 shadow-md [box-shadow:inset_0_1px_3px_rgba(0,0,0,0.08)]",
+  },
 };
 
 export default function FindCustomer() {
@@ -21,7 +38,7 @@ export default function FindCustomer() {
     const val = e.target.value;
     setInput(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setQ(val.trim()), 300);
+    debounceRef.current = setTimeout(() => setQ(val.trim()), 250);
   }
   function doSearchNow() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -32,14 +49,12 @@ export default function FindCustomer() {
     setQ("");
   }
 
-  // Normalize query: strip leading "#" and spaces
   const normalizedQ = useMemo(() => {
     let s = (q || "").trim();
     if (s.startsWith("#")) s = s.slice(1);
     return s;
   }, [q]);
 
-  // Ask server too (if it supports q), but we’ll also filter locally.
   const qs = useMemo(() => {
     const p = new URLSearchParams();
     if (normalizedQ) p.set("q", normalizedQ);
@@ -65,26 +80,20 @@ export default function FindCustomer() {
     return () => ctl.abort();
   }, [qs]);
 
-  // ---------- CLIENT-SIDE FALLBACK FILTER ----------
   const displayed = useMemo(() => {
     const items = state.items || [];
     const q = normalizedQ.toLowerCase();
     if (!q) return items;
 
-    const qDigits = q.replace(/\D/g, ""); // for phone comparisons
+    const qDigits = q.replace(/\D/g, "");
     return items.filter((r) => {
       const id = (r.id ?? "").toString().toLowerCase().replace(/[-\s]/g, "");
       const name = (r.customer_name ?? "").toLowerCase();
-      const phone = (r.phone ?? "").toString().replace(/\D/g, ""); // digits only
+      const phone = (r.phone ?? "").toString().replace(/\D/g, "");
       const scale = (r.scale_details ?? "").toLowerCase();
 
-      // match if:
-      // - job id contains query (ignoring # and dashes)
-      // - name contains query
-      // - phone digits contain query digits
-      // - scale/model contains query
       return (
-        (q && id.includes(q.replace(/[\s#]/g, ""))) ||
+        id.includes(q.replace(/[\s#]/g, "")) ||
         name.includes(q) ||
         (qDigits && phone.includes(qDigits)) ||
         scale.includes(q)
@@ -93,53 +102,89 @@ export default function FindCustomer() {
   }, [state.items, normalizedQ]);
 
   return (
-    <div className="min-h-screen bg-neutral-50">
+    <div className="min-h-screen relative overflow-hidden">
+      {/* 🔥 Aurora gradient fixed background */}
+      <style>{`
+        @keyframes orangeGlow {
+          0%,100% { box-shadow: 0 0 0 0 rgba(255,115,0,0), 0 4px 8px rgba(0,0,0,0.1);}
+          50% { box-shadow: 0 0 28px 6px rgba(255,115,0,0.45), 0 10px 16px rgba(0,0,0,0.15);}
+        }
+        .hover-glow:hover { animation: orangeGlow 1.6s ease-in-out infinite; border-color: rgb(249 115 22); }
+        .focus-glow:focus { animation: orangeGlow 1.2s ease-in-out 1; }
+
+        @keyframes twinkle {
+          0%, 100% { opacity: 0.2; transform: scale(0.9);}
+          50% { opacity: 1; transform: scale(1.1);}
+        }
+        .sparkle {
+          position: absolute; width: 6px; height: 6px; border-radius: 50%;
+          background: white; box-shadow: 0 0 6px rgba(255,255,255,0.8);
+          animation: twinkle 3s infinite ease-in-out;
+        }
+
+        @keyframes gradientShift {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        .animate-gradient {
+          background: linear-gradient(270deg, #fde68a, #fff, #c7d2fe, #fbcfe8);
+          background-size: 600% 600%;
+          animation: gradientShift 20s ease infinite;
+        }
+      `}</style>
+
+      {/* 🌈 Fixed gradient + orbs + sparkles */}
+      <div className="fixed inset-0 -z-50 animate-gradient" />
+      <div className="fixed -top-24 -left-24 w-[40rem] h-[40rem] rounded-full bg-orange-300/30 blur-[150px] animate-pulse -z-40" />
+      <div className="fixed top-1/2 -right-32 w-[35rem] h-[35rem] rounded-full bg-violet-300/30 blur-[140px] animate-pulse -z-40" />
+      <div className="fixed bottom-0 left-1/3 w-[25rem] h-[25rem] rounded-full bg-pink-300/20 blur-[120px] -z-40" />
+      <div className="sparkle top-[20%] left-[15%]" />
+      <div className="sparkle top-[40%] left-[70%] delay-1000" />
+      <div className="sparkle top-[65%] left-[30%] delay-500" />
+      <div className="sparkle top-[80%] left-[80%] delay-1500" />
+
+      {/* Page content */}
       <HeaderBar />
 
-      <div className="px-4 sm:px-6 py-6 max-w-6xl mx-auto">
-        <h1 className="text-center text-xl sm:text-2xl font-semibold text-neutral-900 mb-6">
+      <div className="px-4 sm:px-6 py-6 max-w-6xl mx-auto relative z-10">
+        <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="text-center text-2xl font-bold text-neutral-800 mb-6 drop-shadow-md">
           Find Customers
-        </h1>
+        </motion.h1>
 
         {/* Search */}
         <div className="flex items-center justify-center">
-          <div className="relative w-full max-w-2xl">
+          <motion.div initial={{ scale: 0.98, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative w-full max-w-2xl">
             <input
               value={input}
               onChange={handleChange}
               onKeyDown={(e) => e.key === "Enter" && doSearchNow()}
-              placeholder="JobID / Phone / Customer"
-              className="h-12 w-full rounded-full border border-neutral-300 bg-white pl-5 pr-24 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/20"
-              aria-label="Search by job id, phone or customer name"
+              placeholder="Search JobID / Phone / Customer"
+              className="focus-glow h-12 w-full rounded-full border border-neutral-300 bg-white/70 pl-5 pr-24 text-[15px] outline-none 
+              focus:border-orange-500 focus:ring-4 focus:ring-orange-500/40 
+              shadow-md backdrop-blur-md transition-all duration-200 
+              [box-shadow:inset_0_1px_4px_rgba(0,0,0,0.08),0_4px_8px_rgba(0,0,0,0.1)]"
             />
             {input && (
-              <button
-                onClick={clearQuery}
-                className="absolute right-11 top-1.5 h-9 w-9 rounded-full grid place-items-center text-neutral-500 hover:text-neutral-700"
-                aria-label="Clear search"
-              >
+              <button onClick={clearQuery} className="absolute right-11 top-1.5 h-9 w-9 rounded-full grid place-items-center text-neutral-600 hover:text-neutral-900 transition">
                 <X className="h-5 w-5" />
               </button>
             )}
-            <button
-              onClick={doSearchNow}
-              className="absolute right-1 top-1.5 h-9 w-9 rounded-full grid place-items-center bg-orange-500 hover:bg-orange-600 transition text-white"
-              aria-label="Search"
-            >
+            <motion.button whileTap={{ scale: 0.9 }} onClick={doSearchNow} className="absolute right-1 top-1.5 h-9 w-9 rounded-full grid place-items-center bg-gradient-to-tr from-orange-600 to-orange-500 hover:from-orange-700 hover:to-orange-600 text-white border border-orange-600 shadow-md">
               {state.loading ? (
                 <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
                 </svg>
               ) : (
                 <Search className="h-5 w-5" />
               )}
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         </div>
 
         {/* Table header */}
-        <div className="mt-8 grid grid-cols-12 text-neutral-800 font-semibold px-2 sm:px-4">
+        <div className="mt-8 grid grid-cols-12 text-neutral-800 font-semibold px-2 sm:px-4 border-b border-neutral-300 pb-2">
           <div className="col-span-3 sm:col-span-2">Job ID</div>
           <div className="col-span-9 sm:col-span-3">Customer</div>
           <div className="hidden sm:block sm:col-span-3">Phone</div>
@@ -149,48 +194,28 @@ export default function FindCustomer() {
 
         {/* Rows */}
         <div className="mt-3 space-y-3">
-          {state.loading &&
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-16 rounded-2xl bg-neutral-100 animate-pulse" />
-            ))}
-
-          {!state.loading && state.error && (
-            <div className="text-red-600 text-center mt-10">{state.error}</div>
+          {!state.loading && !state.error && (
+            <AnimatePresence initial={false}>
+              {displayed.map((r, idx) => (
+                <motion.div key={r.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.25, delay: 0.03 * idx }}>
+                  <Link
+                    to={`/repairs/${r.id}`}
+                    className="hover-glow block rounded-2xl border border-neutral-300 bg-white/75 px-3 sm:px-5 py-4 shadow-md backdrop-blur-lg 
+                    transition-all duration-200 
+                    [box-shadow:inset_0_1px_4px_rgba(0,0,0,0.08),0_4px_8px_rgba(0,0,0,0.1)]"
+                  >
+                    <div className="grid grid-cols-12 items-center gap-y-2 sm:gap-4">
+                      <div className="col-span-3 sm:col-span-2 font-medium text-neutral-900">{formatJobId(r.id)}</div>
+                      <div className="col-span-9 sm:col-span-3"><span className="truncate">{r.customer_name}</span></div>
+                      <div className="hidden sm:block sm:col-span-3 text-neutral-700">{r.phone}</div>
+                      <div className="hidden sm:block sm:col-span-2 text-neutral-700 truncate">{r.scale_details}</div>
+                      <div className="col-span-3 sm:col-span-2"><StatusPill status={r.status} /></div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </AnimatePresence>
           )}
-
-          {!state.loading && !state.error && displayed.length === 0 && (
-            <div className="text-neutral-500 text-center mt-12">
-              No matching customers.
-            </div>
-          )}
-
-          {!state.loading &&
-            !state.error &&
-            displayed.map((r) => (
-              <Link
-                to={`/repairs/${r.id}`}
-                key={r.id}
-                className="block rounded-2xl border border-neutral-200 bg-white px-3 sm:px-5 py-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5"
-              >
-                <div className="grid grid-cols-12 items-center gap-y-2 sm:gap-4">
-                  <div className="col-span-3 sm:col-span-2 font-medium text-neutral-900">
-                    {formatJobId(r.id)}
-                  </div>
-                  <div className="col-span-9 sm:col-span-3 text-neutral-900">
-                    <span className="truncate block">{r.customer_name}</span>
-                  </div>
-                  <div className="hidden sm:block sm:col-span-3 text-neutral-700">
-                    {r.phone}
-                  </div>
-                  <div className="hidden sm:block sm:col-span-2 text-neutral-700 truncate">
-                    {r.scale_details}
-                  </div>
-                  <div className="col-span-3 sm:col-span-2">
-                    <StatusPill status={r.status} />
-                  </div>
-                </div>
-              </Link>
-            ))}
         </div>
       </div>
     </div>
@@ -199,17 +224,15 @@ export default function FindCustomer() {
   function HeaderBar() {
     const navigate = useNavigate();
     return (
-      <div className="sticky top-0 z-50 bg-gradient-to-r from-orange-500 to-orange-400 text-white shadow-sm">
-        <div className="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2 text-white font-medium hover:opacity-90"
-          >
-            <ArrowLeft className="h-5 w-5" />
-            Back
-          </button>
-          <img src={logo2} alt="Primier Enterprises" className="h-10 bg-white rounded px-2 py-1 shadow-sm" />
-          <div className="w-12" />
+      <div className="sticky top-0 z-50 text-white shadow-md border-b border-orange-500">
+        <div className="bg-gradient-to-r from-orange-600 via-orange-500 to-orange-600">
+          <div className="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
+            <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow">
+              <ArrowLeft className="h-5 w-5" /> Back
+            </button>
+            <img src={logo2} alt="Primier Enterprises" className="h-10 rounded-xl px-2 py-1 shadow-md border border-neutral-300 bg-white/70 backdrop-blur-md"/>
+            <div className="w-12" />
+          </div>
         </div>
       </div>
     );
@@ -219,19 +242,22 @@ export default function FindCustomer() {
 function formatJobId(id) {
   if (!id) return "";
   const s = String(id);
-  if (s.length <= 12) return `#${s}`;
-  return `#${s.slice(0, 8)}…${s.slice(-4)}`;
+  return s.length <= 12 ? `#${s}` : `#${s.slice(0, 8)}…${s.slice(-4)}`;
 }
 
 function StatusPill({ status }) {
   const s =
-    STATUS_UI[status?.toLowerCase?.()] ||
-    { label: status || "Unknown", dot: "bg-neutral-400", pill: "bg-neutral-50 ring-neutral-200 text-neutral-700" };
+    STATUS_UI[status?.toLowerCase?.()] || {
+      label: status || "Unknown",
+      dot: "bg-gray-600 shadow-[0_0_6px] shadow-gray-300",
+      pill:
+        "text-gray-800 border border-gray-300 bg-gradient-to-r from-gray-50 to-gray-100 ring-gray-200 shadow [box-shadow:inset_0_1px_3px_rgba(0,0,0,0.08)]",
+    };
 
   return (
-    <span className={["inline-flex items-center gap-2 rounded-full px-3 py-1.5 ring-1 text-[13px] font-medium", s.pill].join(" ")}>
+    <motion.span whileHover={{ scale: 1.08 }} className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-medium ${s.pill}`}>
       <span className={`h-3 w-3 rounded-full ${s.dot}`} />
       {s.label}
-    </span>
+    </motion.span>
   );
 }

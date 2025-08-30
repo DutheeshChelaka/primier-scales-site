@@ -16,9 +16,9 @@ import logo2 from "../../assets/logo2.png";
 const API_URL = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 const STATUS_UI = {
-  finished: { label: "Finished", dot: "bg-red-500", pill: "text-red-700 bg-red-50 ring-red-200" },
-  delivered: { label: "Delivered", dot: "bg-green-500", pill: "text-green-700 bg-green-50 ring-green-200" },
-  pending: { label: "Pending", dot: "bg-yellow-400", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
+  finished: { label: "Finished", dot: "bg-red-700", pill: "text-red-700 bg-red-50 ring-red-200" },
+  delivered: { label: "Delivered", dot: "bg-green-700", pill: "text-green-700 bg-green-50 ring-green-200" },
+  pending: { label: "Pending", dot: "bg-yellow-700", pill: "text-yellow-800 bg-yellow-50 ring-yellow-200" },
 };
 
 // fallback normalizer (only used if API didn’t provide absolute URLs)
