@@ -16,12 +16,60 @@ import {
   CheckCircle2,
   Truck,
   Clock,
+  X,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import logo from "../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+/* ---------- Reusable Primary Button (matches “Add photos”) ---------- */
+function PrimaryButton({ className = "", children, ...props }) {
+  return (
+    <button
+      {...props}
+      className={[
+        "inline-flex items-center gap-2 h-11 px-5",
+        "!rounded-lg !text-white !font-semibold",
+        "!bg-[#ea580c] hover:!bg-[#d64f0b] active:!bg-[#bf460a]",
+        "shadow hover:shadow-md active:shadow-sm",
+        "focus:outline-none focus:ring-4 focus:ring-orange-500/30",
+        "disabled:opacity-60 disabled:cursor-not-allowed",
+        className,
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ---------- Toast Notification (with green accent bar) ---------- */
+function Toast({ show, message, onClose }) {
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          initial={{ opacity: 0, x: 100 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 100 }}
+          transition={{ duration: 0.25 }}
+          className="fixed bottom-6 right-6 z-[9999] relative bg-white rounded-lg shadow-xl border border-neutral-200 px-4 py-3 flex items-center gap-3
+                     before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-green-500 before:rounded-l-lg"
+        >
+          <CheckCircle2 className="h-5 w-5 text-green-600" />
+          <span className="text-sm font-medium text-neutral-800">{message}</span>
+          <button
+            onClick={onClose}
+            className="ml-1 text-neutral-400 hover:text-neutral-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export default function InsertDetails() {
   const navigate = useNavigate();
@@ -39,6 +87,7 @@ export default function InsertDetails() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [toast, setToast] = useState(false);
 
   const firstRef = useRef(null);
   useEffect(() => {
@@ -46,6 +95,10 @@ export default function InsertDetails() {
   }, []);
 
   /* ---------------- Validation ---------------- */
+  const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
+  const formatCurrency = (n) =>
+    new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
+
   const validate = () => {
     const e = {};
     if (!form.customerName.trim())
@@ -62,10 +115,6 @@ export default function InsertDetails() {
 
   const onChange = (key) => (ev) =>
     setForm((f) => ({ ...f, [key]: ev.target.value }));
-
-  const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
-  const formatCurrency = (n) =>
-    new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
 
   const onPriceBlur = () => {
     const raw = stripNonNumeric(form.price);
@@ -95,37 +144,9 @@ export default function InsertDetails() {
       })),
     [photos]
   );
-  useEffect(
-    () => () => previews.forEach((p) => URL.revokeObjectURL(p.url)),
-    [previews]
-  );
-
-  /* ---------------- Toast ---------------- */
-  function showToast(message) {
-    const node = document.createElement("div");
-    node.setAttribute("role", "status");
-    node.style.position = "fixed";
-    node.style.bottom = "24px";
-    node.style.right = "24px";
-    node.style.zIndex = "9999";
-    node.style.pointerEvents = "none";
-    node.innerHTML = `
-      <div class="pointer-events-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 px-4 py-3 flex items-center gap-3 animate-[toastIn_.25s_ease-out]">
-        <style>
-          @keyframes toastIn { from { opacity:0; transform: translateY(8px)} to { opacity:1; transform: translateY(0)} }
-          @keyframes toastOut { to { opacity:0; transform: translateY(8px)} }
-        </style>
-        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white">✓</span>
-        <span class="text-sm font-medium text-neutral-800">${message}</span>
-      </div>
-    `;
-    document.body.appendChild(node);
-    setTimeout(() => {
-      const box = node.firstElementChild;
-      if (box) box.style.animation = "toastOut .2s ease-in forwards";
-      setTimeout(() => node.remove(), 220);
-    }, 3000);
-  }
+  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [
+    previews,
+  ]);
 
   /* ---------------- Submit ---------------- */
   const onSubmit = async (e) => {
@@ -158,8 +179,11 @@ export default function InsertDetails() {
       });
       if (!res.ok) throw new Error("Failed");
 
-      showToast("Save was completed");
-      navigate("/dashboard", { replace: true });
+      // ✅ toast then route to dashboard
+      setToast(true);
+      setTimeout(() => {
+        navigate("/dashboard", { replace: true });
+      }, 1200);
     } catch {
       setErrors((e) => ({ ...e, submit: "Saving failed. Please try again." }));
     } finally {
@@ -168,50 +192,44 @@ export default function InsertDetails() {
   };
 
   return (
-    <div className="min-h-screen relative">
-      <BackgroundFX />
-
-      {/* Fixed header — always visible */}
-      <div className="fixed inset-x-0 top-0 z-[100] text-white shadow-md border-b border-orange-500">
-        <div className="bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 text-white/90 hover:text-white drop-shadow"
-            >
-              <ArrowLeft className="h-5 w-5" />
-              <span className="hidden sm:inline text-sm font-medium">Back</span>
-            </Link>
-            <img
-              src={logo}
-              alt="Primier Enterprises"
-              className="h-9 w-auto select-none rounded-xl px-2 py-1 border border-white/50 bg-white/80 backdrop-blur shadow"
-              draggable={false}
-            />
-            <span className="w-16" />
-          </div>
+    <div className="min-h-screen relative bg-neutral-50">
+      {/* Header always visible (sticky) */}
+      <div className="sticky top-0 z-50 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 shadow">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-2 text-white/90 hover:text-white drop-shadow"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            <span className="hidden sm:inline text-sm font-medium">Back</span>
+          </Link>
+          <img
+            src={logo}
+            alt="Primier Enterprises"
+            className="h-9 w-auto select-none rounded-xl px-2 py-1 border border-white/50 bg-white/80 backdrop-blur shadow"
+            draggable={false}
+          />
+          <span className="w-16" />
         </div>
       </div>
 
-      {/* Larger card + low-dark border */}
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-24 pb-12 relative z-10">
-        <motion.h1
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="text-center text-3xl font-bold tracking-tight text-neutral-800 drop-shadow"
-        >
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
+        <h1 className="text-center text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
           Insert Job Details
-        </motion.h1>
+        </h1>
 
+        {/* Colorful card with richer shadows & glow border */}
         <form
           noValidate
           onSubmit={onSubmit}
-          className="relative mt-10 rounded-[28px] bg-white/85 backdrop-blur-xl shadow-2xl border border-neutral-300 p-10 sm:p-14"
+          className="relative mt-10 rounded-[28px]
+                     bg-gradient-to-br from-orange-50 via-amber-50 to-white
+                     shadow-2xl border border-neutral-300/70 p-10 sm:p-14
+                     transition-all hover:shadow-[0_8px_30px_rgba(0,0,0,0.12)]
+                     before:content-[''] before:absolute before:inset-0 before:rounded-[28px]
+                     before:pointer-events-none before:bg-[radial-gradient(60%_60%_at_50%_0%,rgba(249,115,22,0.08),transparent_60%)]
+                     "
         >
-          {/* Subtle inner gradient frame */}
-          <div className="pointer-events-none absolute inset-0 rounded-[28px] p-[1px] [mask:linear-gradient(#000,#000)_content-box,linear-gradient(#000,#000)] [mask-composite:exclude] bg-[linear-gradient(135deg,rgba(255,255,255,0.7),rgba(249,115,22,0.12),rgba(245,158,11,0.12),rgba(255,255,255,0.7))]" />
-
           {/* Customer & Scale */}
           <SectionTitle>Customer & Scale</SectionTitle>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -277,7 +295,7 @@ export default function InsertDetails() {
                   onClick={() => setForm((f) => ({ ...f, service: "battery" }))}
                   icon={<BatteryCharging className="h-4 w-4" />}
                 >
-                  Battery change
+                  Battery
                 </Chip>
               </div>
             </fieldset>
@@ -348,13 +366,12 @@ export default function InsertDetails() {
                   <img
                     src={p.url}
                     alt={p.name}
-                    className="h-36 w-full rounded-xl object-cover ring-1 ring-neutral-200 shadow"
+                    className="h-36 w-full rounded-xl object-cover ring-1 ring-neutral-200 shadow transition-transform duration-150 group-hover:scale-[1.01]"
                   />
                   <button
                     type="button"
                     onClick={() => removePhoto(i)}
                     className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-red-600 shadow hover:bg-white"
-                    aria-label={`Remove ${p.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -363,43 +380,41 @@ export default function InsertDetails() {
             </ul>
           )}
 
-          {/* Submit */}
           {errors.submit && (
             <p className="mt-6 text-sm text-red-600">{errors.submit}</p>
           )}
+
+          {/* Footer buttons */}
           <div className="mt-10 flex justify-end gap-3">
             <Link
               to="/dashboard"
-              className="rounded-xl border px-6 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+              className="rounded-lg border px-6 py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
             >
               Cancel
             </Link>
-
-            {/* Save button -> same color as "Add photos" (light-ish orange gradient) */}
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl h-11 px-6 text-white font-semibold shadow
-                         bg-gradient-to-tr from-orange-700 to-orange-500 hover:from-orange-700 hover:to-orange-600
-                         active:from-orange-800 active:to-orange-700 focus:outline-none focus:ring-4 focus:ring-orange-500/30
-                         disabled:opacity-40"
-            >
+            <PrimaryButton type="submit" disabled={submitting}>
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Plus className="h-4 w-4" />
               )}
               {submitting ? "Saving…" : "Save"}
-            </button>
+            </PrimaryButton>
           </div>
         </form>
       </main>
+
+      {/* Toast */}
+      <Toast
+        show={toast}
+        message="Save was completed"
+        onClose={() => setToast(false)}
+      />
     </div>
   );
 }
 
-/* ---------------- UI Pieces ---------------- */
-
+/* ---------- Shared UI Pieces ---------- */
 function SectionTitle({ children, className = "" }) {
   return (
     <div className={`flex items-center gap-3 ${className}`}>
@@ -423,12 +438,10 @@ function InputField({ label, icon, error, className = "", inputRef, ...props }) 
         <input
           ref={inputRef}
           {...props}
-          className={[
-            "h-11 w-full rounded-lg border bg-white/80 ps-9 pe-3 text-sm outline-none backdrop-blur focus:ring-4 transition",
-            error
-              ? "border-red-400 focus:ring-red-200"
-              : "border-neutral-300 focus:ring-orange-500/20",
-          ].join(" ")}
+          className={`h-11 w-full rounded-lg border bg-white ps-9 pe-3 text-sm outline-none
+            transition-all duration-200
+            ${error ? "border-red-400 focus:ring-red-200" : "border-neutral-300 focus:ring-orange-500/20"}
+            focus:ring-4 hover:shadow-md`}
         />
       </div>
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
@@ -449,12 +462,10 @@ function TextareaField({ label, icon, error, className = "", rows = 4, ...props 
         <textarea
           rows={rows}
           {...props}
-          className={[
-            "w-full rounded-lg border bg-white/80 ps-9 pe-3 py-2 text-sm outline-none backdrop-blur focus:ring-4 transition",
-            error
-              ? "border-red-400 focus:ring-red-200"
-              : "border-neutral-300 focus:ring-orange-500/20",
-          ].join(" ")}
+          className={`w-full rounded-lg border bg-white ps-9 pe-3 py-2 text-sm outline-none
+            transition-all duration-200
+            ${error ? "border-red-400 focus:ring-red-200" : "border-neutral-300 focus:ring-orange-500/20"}
+            focus:ring-4 hover:shadow-md`}
         />
       </div>
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
@@ -467,12 +478,8 @@ function Chip({ active, onClick, children, icon }) {
     <button
       type="button"
       onClick={onClick}
-      className={[
-        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition",
-        active
-          ? "bg-orange-600 text-white border-orange-600 shadow"
-          : "bg-white/80 text-neutral-700 border-neutral-300 hover:bg-neutral-50",
-      ].join(" ")}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition
+      ${active ? "bg-orange-600 text-white border-orange-600 shadow" : "bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50 hover:shadow-sm"}`}
     >
       {icon}
       {children}
@@ -482,29 +489,21 @@ function Chip({ active, onClick, children, icon }) {
 
 function SegButton({ active, onClick, children, icon, color }) {
   const map = {
-    yellow: {
-      base: "hover:bg-yellow-50 text-yellow-800",
-      active: "bg-yellow-500 text-white",
-    },
-    green: {
-      base: "hover:bg-green-50 text-green-800",
-      active: "bg-green-600 text-white",
-    },
-    red: {
-      base: "hover:bg-rose-50 text-rose-800",
-      active: "bg-rose-600 text-white",
-    },
+    yellow: active
+      ? "bg-yellow-500 text-white"
+      : "hover:bg-yellow-50 text-yellow-800",
+    green: active
+      ? "bg-green-600 text-white"
+      : "hover:bg-green-50 text-green-800",
+    red: active
+      ? "bg-rose-600 text-white"
+      : "hover:bg-rose-50 text-rose-800",
   };
-  const styles = active ? map[color].active : map[color].base;
-
   return (
     <button
       type="button"
       onClick={onClick}
-      className={[
-        "flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors",
-        styles,
-      ].join(" ")}
+      className={`flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors ${map[color]}`}
     >
       {icon}
       {children}
@@ -528,27 +527,19 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
       }}
       onDragLeave={() => setDragActive(false)}
       onDrop={onDrop}
-      className={[
-        "relative rounded-2xl border-2 border-dashed p-10 text-center transition-colors",
-        "bg-white/70 backdrop-blur",
-        dragActive ? "border-orange-500" : "border-orange-300",
-      ].join(" ")}
+      className={`relative rounded-2xl border-2 border-dashed p-10 text-center transition-all
+                  bg-gradient-to-br from-orange-50/70 to-amber-50/70
+                  ${dragActive ? "border-orange-500 shadow-md scale-[1.005]" : "border-orange-300 hover:shadow-lg hover:scale-[1.01]"}`}
     >
       <UploadCloud className="mx-auto h-8 w-8 text-orange-600" />
       <p className="mt-2 text-sm text-neutral-700">Insert Scale Photos</p>
       <p className="text-xs text-neutral-500">Drag & drop or click to upload (max 6)</p>
 
-      {/* Reference color for Save button */}
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-gradient-to-tr from-orange-600 to-orange-500 text-white px-3 py-2 text-sm font-medium shadow hover:from-orange-700 hover:to-orange-600"
-      >
+      <PrimaryButton type="button" onClick={() => inputRef.current?.click()} className="mt-4">
         <Plus className="h-4 w-4" />
         Add photos
-      </button>
+      </PrimaryButton>
 
-      {/* Count */}
       <span className="absolute right-3 top-3 rounded-full bg-orange-600 px-2 py-0.5 text-xs font-semibold text-white shadow">
         {count}/6
       </span>
@@ -562,43 +553,5 @@ function PhotoDropzone({ onFiles, dragActive, setDragActive, count }) {
         onChange={(e) => onFiles(e.target.files)}
       />
     </div>
-  );
-}
-
-/* ---------------- Background FX ---------------- */
-function BackgroundFX() {
-  return (
-    <>
-      <style>{`
-        @keyframes gradientShift {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-        .animate-gradient {
-          background: linear-gradient(270deg, #fde68a, #fff, #c7d2fe, #fbcfe8);
-          background-size: 600% 600%;
-          animation: gradientShift 20s ease infinite;
-        }
-        @keyframes twinkle {
-          0%,100% { opacity: 0.2; transform: scale(0.9);}
-          50% { opacity: 1; transform: scale(1.1);}
-        }
-        .sparkle {
-          position: absolute; width: 6px; height: 6px; border-radius: 50%;
-          background: white; box-shadow: 0 0 6px rgba(255,255,255,0.8);
-          animation: twinkle 3s infinite ease-in-out;
-        }
-      `}</style>
-
-      <div className="fixed inset-0 -z-50 animate-gradient" />
-      <div className="fixed -top-24 -left-24 w-[40rem] h-[40rem] rounded-full bg-orange-300/30 blur-[150px] animate-pulse -z-40" />
-      <div className="fixed top-1/2 -right-32 w-[35rem] h-[35rem] rounded-full bg-violet-300/30 blur-[140px] animate-pulse -z-40" />
-      <div className="fixed bottom-0 left-1/3 w-[25rem] h-[25rem] rounded-full bg-pink-300/20 blur-[120px] -z-40" />
-      <div className="sparkle top-[18%] left-[12%]" />
-      <div className="sparkle top-[38%] left-[70%]" />
-      <div className="sparkle top-[64%] left-[28%]" />
-      <div className="sparkle top-[80%] left-[82%]" />
-    </>
   );
 }
