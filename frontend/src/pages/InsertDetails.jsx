@@ -1,4 +1,3 @@
-// src/pages/InsertDetails.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -24,7 +23,7 @@ import logo from "../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-/* ---------- Reusable Primary Button (matches “Add photos”) ---------- */
+/* ---------- Reusable Primary Button ---------- */
 function PrimaryButton({ className = "", children, ...props }) {
   return (
     <button
@@ -44,7 +43,7 @@ function PrimaryButton({ className = "", children, ...props }) {
   );
 }
 
-/* ---------- Toast Notification (with green accent bar) ---------- */
+/* ---------- Optional page-only toast (for local error) ---------- */
 function Toast({ show, message, onClose }) {
   return (
     <AnimatePresence>
@@ -55,14 +54,11 @@ function Toast({ show, message, onClose }) {
           exit={{ opacity: 0, x: 100 }}
           transition={{ duration: 0.25 }}
           className="fixed bottom-6 right-6 z-[9999] relative bg-white rounded-lg shadow-xl border border-neutral-200 px-4 py-3 flex items-center gap-3
-                     before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-green-500 before:rounded-l-lg"
+                     before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-red-500 before:rounded-l-lg"
         >
-          <CheckCircle2 className="h-5 w-5 text-green-600" />
+          <X className="h-5 w-5 text-red-600" />
           <span className="text-sm font-medium text-neutral-800">{message}</span>
-          <button
-            onClick={onClose}
-            className="ml-1 text-neutral-400 hover:text-neutral-600"
-          >
+          <button onClick={onClose} className="ml-1 text-neutral-400 hover:text-neutral-600">
             <X className="h-4 w-4" />
           </button>
         </motion.div>
@@ -87,7 +83,7 @@ export default function InsertDetails() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [toast, setToast] = useState(false);
+  const [pageToastMsg, setPageToastMsg] = useState("");
 
   const firstRef = useRef(null);
   useEffect(() => {
@@ -179,13 +175,21 @@ export default function InsertDetails() {
       });
       if (!res.ok) throw new Error("Failed");
 
-      // ✅ toast then route to dashboard
-      setToast(true);
-      setTimeout(() => {
-        navigate("/dashboard", { replace: true });
-      }, 1200);
-    } catch {
+      // ✅ Immediately navigate to Dashboard with a success toast
+      navigate("/dashboard", {
+        replace: true,
+        state: {
+          toast: {
+            id: Date.now(),
+            message: "Details successfully saved",
+            kind: "success",
+          },
+        },
+      });
+    } catch (err) {
       setErrors((e) => ({ ...e, submit: "Saving failed. Please try again." }));
+      setPageToastMsg("Saving failed. Please try again.");
+      setTimeout(() => setPageToastMsg(""), 2500);
     } finally {
       setSubmitting(false);
     }
@@ -193,7 +197,7 @@ export default function InsertDetails() {
 
   return (
     <div className="min-h-screen relative bg-neutral-50">
-      {/* Header always visible (sticky) */}
+      {/* Header */}
       <div className="sticky top-0 z-50 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 shadow">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 flex items-center justify-between">
           <Link
@@ -218,7 +222,7 @@ export default function InsertDetails() {
           Insert Job Details
         </h1>
 
-        {/* Colorful card with richer shadows & glow border */}
+        {/* Card */}
         <form
           noValidate
           onSubmit={onSubmit}
@@ -227,11 +231,10 @@ export default function InsertDetails() {
                      shadow-2xl border border-neutral-300/70 p-10 sm:p-14
                      transition-all hover:shadow-[0_8px_30px_rgba(0,0,0,0.12)]
                      before:content-[''] before:absolute before:inset-0 before:rounded-[28px]
-                     before:pointer-events-none before:bg-[radial-gradient(60%_60%_at_50%_0%,rgba(249,115,22,0.08),transparent_60%)]
-                     "
+                     before:pointer-events-none before:bg-[radial-gradient(60%_60%_at_50%_0%,rgba(249,115,22,0.08),transparent_60%)]"
         >
           {/* Customer & Scale */}
-          <SectionTitle>Customer & Scale</SectionTitle>
+          <SectionTitle>Customer &amp; Scale</SectionTitle>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <InputField
               label="Customer name"
@@ -404,11 +407,11 @@ export default function InsertDetails() {
         </form>
       </main>
 
-      {/* Toast */}
+      {/* Page error toast (rare) */}
       <Toast
-        show={toast}
-        message="Save was completed"
-        onClose={() => setToast(false)}
+        show={!!pageToastMsg}
+        message={pageToastMsg}
+        onClose={() => setPageToastMsg("")}
       />
     </div>
   );

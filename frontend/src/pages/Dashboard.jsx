@@ -1,6 +1,6 @@
-// Dashboard.jsx — vibrant orange theme with colorful cards, stronger shadows & lighter background
+// Vibrant orange theme with colorful cards, strong shadows & light background
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
   FilePlus2,
@@ -11,16 +11,71 @@ import {
   LogOut,
   ChevronRight,
   Keyboard,
+  X,
 } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import logo from "../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const MotionLink = motion(Link);
 
+/* ---------- Bottom-right popup toast (3s, compact) ---------- */
+function ToastBR({ show, message, onClose, duration = 3000 }) {
+  // auto-hide after `duration`
+  React.useEffect(() => {
+    if (!show) return;
+    const id = setTimeout(onClose, duration);
+    return () => clearTimeout(id);
+  }, [show, duration, onClose]);
+
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0, x: 32, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+          exit={{ opacity: 0, x: 24, scale: 0.98 }}
+          transition={{ duration: 0.22 }}
+          className="fixed bottom-6 right-6 z-[9999]"
+        >
+          <div className="relative w-[320px] sm:w-[360px] rounded-xl border border-neutral-200 bg-white shadow-2xl">
+            <div className="absolute inset-y-0 left-0 w-1.5 rounded-l-xl bg-green-500" />
+            <div className="pl-4 pr-3 py-3 flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+              <span className="text-sm font-medium text-neutral-800">{message}</span>
+              <button
+                onClick={onClose}
+                className="ml-auto rounded-md p-1 text-neutral-400 hover:text-neutral-600 hover:bg-neutral-100"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export default function Dashboard() {
   const [user, setUser] = useState(null);
   const prefersReduced = useReducedMotion();
+
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [toastMsg, setToastMsg] = useState("");
+
+  // read toast from navigation state once; clear it so it won't reappear
+  useEffect(() => {
+    const t = location.state?.toast;
+    if (t?.message) {
+      setToastMsg(t.message);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location, navigate]);
 
   useEffect(() => {
     (async () => {
@@ -59,7 +114,7 @@ export default function Dashboard() {
       {
         idx: 1,
         href: "/customers/find",
-        icon: <Search className="h-14 w-14" />, // bigger icon
+        icon: <Search className="h-14 w-14" />,
         label: "Find Customer",
         subtitle: "Search by name or number",
         gradient: "from-orange-100 via-rose-50 to-fuchsia-100",
@@ -112,7 +167,7 @@ export default function Dashboard() {
     <div className="min-h-screen relative overflow-hidden bg-gradient-to-b from-white via-white to-white">
       <Background prefersReduced={prefersReduced} />
 
-      {/* Brand bar (original design) */}
+      {/* Brand bar */}
       <header className="sticky top-0 z-20 w-full bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 shadow-sm">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -135,7 +190,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {/* Dashboard header (original design) */}
+      {/* Dashboard header */}
       <div className="bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
           <h1 className="text-lg sm:text-xl font-semibold tracking-tight">Dashboard</h1>
@@ -154,8 +209,13 @@ export default function Dashboard() {
           ))}
         </section>
 
-        <footer className="mt-12 text-center text-xs text-neutral-600">© {new Date().getFullYear()} Primier Enterprises</footer>
+        <footer className="mt-12 text-center text-xs text-neutral-600">
+          © {new Date().getFullYear()} Primier Enterprises
+        </footer>
       </main>
+
+      {/* Bottom-right toast */}
+      <ToastBR show={!!toastMsg} message={toastMsg} onClose={() => setToastMsg("")} />
     </div>
   );
 }
