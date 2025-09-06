@@ -1,13 +1,12 @@
-// src/pages/repairs/PendingRepairs.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, FileDown, X } from "lucide-react";
+import { ArrowLeft, Search, FileDown, X, Home } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import logo2 from "../../assets/logo2.png";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-// Pending (amber) – glassy gradient pill + dot glow
+// Pending (amber)
 const PENDING_UI = {
   label: "Pending",
   dot: "bg-amber-700 shadow-[0_0_6px] shadow-amber-300",
@@ -18,7 +17,7 @@ const PENDING_UI = {
 export default function PendingRepairs() {
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
-  const [timeRange, setTimeRange] = useState("week"); // week | month | all
+  const [timeRange, setTimeRange] = useState("all"); // default All Time
   const [state, setState] = useState({ loading: true, error: "", items: [] });
   const debounceRef = useRef();
 
@@ -75,7 +74,10 @@ export default function PendingRepairs() {
     const items = state.items || [];
     const now = new Date();
     let from = null;
-    if (timeRange === "week") {
+    if (timeRange === "today") {
+      from = new Date(now);
+      from.setHours(0, 0, 0, 0);
+    } else if (timeRange === "week") {
       from = new Date(now);
       from.setDate(now.getDate() - 7);
     } else if (timeRange === "month") {
@@ -170,6 +172,7 @@ export default function PendingRepairs() {
               onChange={(e) => setTimeRange(e.target.value)}
               className="h-12 w-44 rounded-lg border border-neutral-300 bg-white/70 px-3 text-[15px] outline-none focus:ring-4 focus:ring-orange-500/40 backdrop-blur-md"
             >
+              <option value="today">Today</option>
               <option value="week">This Week</option>
               <option value="month">This Month</option>
               <option value="all">All Time</option>
@@ -256,9 +259,19 @@ function HeaderBar() {
     <div className="sticky top-0 z-50 text-white shadow-md border-b border-orange-500">
       <div className="bg-gradient-to-r from-orange-600 via-orange-500 to-orange-600">
         <div className="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
-          <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow">
-            <ArrowLeft className="h-5 w-5" /> Back
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/dashboard")}
+              className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow"
+              aria-label="Go to Dashboard"
+              title="Home"
+            >
+              <Home className="h-5 w-5" />
+            </button>
+            <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow">
+              <ArrowLeft className="h-5 w-5" /> Back
+            </button>
+          </div>
           <img src={logo2} alt="Primier Enterprises" className="h-10 rounded-xl px-2 py-1 shadow-md border border-neutral-300 bg-white/70 backdrop-blur"/>
           <div className="w-12" />
         </div>

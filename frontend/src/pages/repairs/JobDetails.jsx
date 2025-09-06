@@ -11,6 +11,7 @@ import {
   Trash2,
   AlertTriangle,
   CalendarDays,
+  Home,               // ⬅️ added
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logo2 from "../../assets/logo2.png";
@@ -351,10 +352,20 @@ function Header() {
   return (
     <div className="sticky top-0 z-50 bg-gradient-to-r from-orange-500 to-orange-400 text-white shadow">
       <div className="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90">
-          <ArrowLeft className="h-5 w-5" />
-          Back
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate("/dashboard")}
+            className="flex items-center gap-2 font-medium hover:opacity-90"
+            aria-label="Home"
+            title="Home"
+          >
+            <Home className="h-5 w-5" />
+          </button>
+          <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90">
+            <ArrowLeft className="h-5 w-5" />
+            Back
+          </button>
+        </div>
         <img src={logo2} alt="Primier Enterprises" className="h-10 bg-white rounded px-2 py-1 shadow" />
         <div className="w-12" />
       </div>

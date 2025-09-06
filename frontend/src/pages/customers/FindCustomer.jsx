@@ -1,7 +1,6 @@
-// src/pages/repairs/FindCustomer.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Search, X } from "lucide-react";
+import { ArrowLeft, Search, X, Home } from "lucide-react"; // ⬅️ added Home
 import { motion, AnimatePresence } from "framer-motion";
 import logo2 from "../../assets/logo2.png";
 
@@ -227,9 +226,19 @@ export default function FindCustomer() {
       <div className="sticky top-0 z-50 text-white shadow-md border-b border-orange-500">
         <div className="bg-gradient-to-r from-orange-600 via-orange-500 to-orange-600">
           <div className="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
-            <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow">
-              <ArrowLeft className="h-5 w-5" /> Back
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow"
+                aria-label="Home"
+                title="Home"
+              >
+                <Home className="h-5 w-5" />
+              </button>
+              <button onClick={() => navigate(-1)} className="flex items-center gap-2 font-medium hover:opacity-90 drop-shadow">
+                <ArrowLeft className="h-5 w-5" /> Back
+              </button>
+            </div>
             <img src={logo2} alt="Primier Enterprises" className="h-10 rounded-xl px-2 py-1 shadow-md border border-neutral-300 bg-white/70 backdrop-blur-md"/>
             <div className="w-12" />
           </div>
