@@ -1,3 +1,4 @@
+// frontend/src/pages/repairs/JobDetails.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -11,7 +12,8 @@ import {
   Trash2,
   AlertTriangle,
   CalendarDays,
-  Home,               // ⬅️ added
+  Home,
+  BatteryCharging,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logo2 from "../../assets/logo2.png";
@@ -57,9 +59,7 @@ function formatDate(iso) {
   return d.toLocaleDateString(undefined, { month: "numeric", day: "numeric", year: "numeric" });
 }
 
-/* =========================================================
-   One unified BLUE card (like Scale Details) for all info blocks
-   ========================================================= */
+/* ========================================================= */
 function BlueCard({ children, delay = 0, className = "" }) {
   return (
     <motion.section
@@ -132,7 +132,6 @@ export default function JobDetails() {
   const priceNumber = s.price_lkr ?? s.price ?? null;
   const displayDate = s.delivered_at || s.finished_at || s.updated_at || s.created_at;
 
-  // photos (unchanged)
   const photos = useMemo(() => {
     if (Array.isArray(s.photos_abs) && s.photos_abs.length) return s.photos_abs;
     if (Array.isArray(s.photos) && s.photos.length) {
@@ -169,7 +168,6 @@ export default function JobDetails() {
     }
   }
 
-  /* ---------- Render states ---------- */
   if (state.loading) {
     return (
       <div className="min-h-screen bg-neutral-50">
@@ -224,7 +222,7 @@ export default function JobDetails() {
       <main className="max-w-6xl mx-auto px-4 pb-8">
         {/* === ROW 1 === */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch" style={{ minHeight: 500 }}>
-          {/* Left column aligned with photo column */}
+          {/* Left column */}
           <div className="md:col-span-6 grid grid-rows-2 gap-5 h-full">
             <BlueCard className="h-full" delay={0}>
               <SectionTitle icon={<User className="h-5 w-5 text-orange-600" />} title="Customer" />
@@ -252,7 +250,7 @@ export default function JobDetails() {
             </BlueCard>
           </div>
 
-          {/* Right column: PHOTO (UNCHANGED) */}
+          {/* Right column: PHOTO */}
           <div className="md:col-span-6 bg-gradient-to-b from-orange-500 to-orange-600 rounded-2xl p-3 shadow-xl">
             <div className="bg-white/95 rounded-xl py-3 px-3 grid place-items-center shadow-inner">
               {photos.length ? (
@@ -331,7 +329,35 @@ export default function JobDetails() {
           </BlueCard>
         </div>
 
-        {/* Complaint (UNCHANGED) */}
+        {/* 🔋 Battery Details */}
+        {s.service === "battery" && (
+          <div className="mt-6">
+            <div className="rounded-2xl border-2 border-sky-400 bg-sky-50 shadow-[0_10px_22px_rgba(14,165,233,0.15)]">
+              <div className="px-4 py-2 rounded-t-2xl bg-sky-100 text-sky-900 font-semibold flex items-center gap-2">
+                <BatteryCharging className="h-5 w-5" />
+                Battery
+              </div>
+              <div className="px-4 py-3 grid sm:grid-cols-3 gap-4">
+                <div>
+                  <div className="text-[13px] text-neutral-600">Type</div>
+                  <div className="mt-1 font-medium">{s.battery_type || "—"}</div>
+                </div>
+                <div>
+                  <div className="text-[13px] text-neutral-600">Other</div>
+                  <div className="mt-1 font-medium">{s.battery_other || "—"}</div>
+                </div>
+                <div>
+                  <div className="text-[13px] text-neutral-600">Warranty Expiry</div>
+                  <div className="mt-1 font-medium">
+                    {s.warranty_expiry ? new Date(s.warranty_expiry).toLocaleDateString() : "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Complaint */}
         <div className="mt-6">
           <div className="rounded-2xl border-2 border-orange-400 bg-orange-50 shadow-[0_10px_22px_rgba(255,115,0,0.15)]">
             <div className="px-4 py-2 rounded-t-2xl bg-orange-100 text-orange-900 font-semibold flex items-center gap-2">

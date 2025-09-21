@@ -23,6 +23,21 @@ const toAmount = (v) => {
   return Math.round(n * 100) / 100;
 };
 
+// YYYY-MM-DD -> Date at local midnight
+const dateFromYMD = (s) => {
+  if (!s) return null;
+  const [y, m, d] = String(s).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+};
+const isFutureDate = (ymd) => {
+  const d = dateFromYMD(ymd);
+  if (!d) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return d > today; // strictly future (not today)
+};
+
 // normalize whatever is saved (relative path, windows path, etc.) to absolute URL
 function toAbsUrl(u) {
   if (!u) return null;
@@ -66,6 +81,34 @@ async function ensurePriceColumn() {
   return PRICE_COL;
 }
 
+/* ---- ensure battery columns exist (auto-migrate) ---- */
+let batteryColsChecked = false;
+async function ensureBatteryColumns() {
+  if (batteryColsChecked) return;
+
+  const { rows } = await query(`
+    SELECT column_name
+      FROM information_schema.columns
+     WHERE table_name='repairs'
+       AND column_name IN ('battery_type','battery_other','warranty_expiry')
+  `);
+  const names = rows.map((r) => r.column_name);
+
+  const parts = [];
+  if (!names.includes("battery_type")) parts.push(`ADD COLUMN battery_type VARCHAR(20)`);
+  if (!names.includes("battery_other")) parts.push(`ADD COLUMN battery_other TEXT`);
+  if (!names.includes("warranty_expiry")) parts.push(`ADD COLUMN warranty_expiry DATE`);
+
+  if (parts.length) {
+    await query(`ALTER TABLE repairs ${parts.join(", ")}`);
+    try {
+      await query(`CREATE INDEX IF NOT EXISTS idx_repairs_warranty_expiry ON repairs (warranty_expiry)`);
+    } catch {}
+  }
+
+  batteryColsChecked = true;
+}
+
 /* ---------------- routes ---------------- */
 
 /* CREATE: POST /api/repairs  (multipart: "payload" JSON + "photos"[] files) */
@@ -75,8 +118,8 @@ router.post("/", async (req, res, next) => {
     // tell multer to store under /uploads/repairs/<id>
     req._uploadSubdir = path.join("repairs", id);
 
-    // make sure we know which price column exists
     await ensurePriceColumn();
+    await ensureBatteryColumns();
 
     uploadPhotos(req, res, async (err) => {
       if (err) return next(err);
@@ -96,6 +139,11 @@ router.post("/", async (req, res, next) => {
         complaint,
         status,     // 'pending' | 'delivered' | 'finished'
         price,
+
+        // 🔋 NEW from FE
+        batteryType,   // '4V' | '6V' | 'other'
+        batteryOther,  // string when 'other'
+        warrantyDate,  // 'YYYY-MM-DD'
       } = payload;
 
       const errors = {};
@@ -106,6 +154,22 @@ router.post("/", async (req, res, next) => {
       if (!complaint?.trim()) errors.complaint = "Complaint is required.";
       if (!["pending", "delivered", "finished"].includes(status)) errors.status = "Invalid status.";
 
+      // 🔋 battery-only validation
+      let bt = null, bo = null, we = null;
+      if (service === "battery") {
+        if (!batteryType) errors.batteryType = "Battery type is required.";
+        if (batteryType === "other" && !String(batteryOther || "").trim())
+          errors.batteryOther = "Battery details required.";
+        if (!warrantyDate) {
+          errors.warrantyDate = "Warranty expiry date required.";
+        } else if (!isFutureDate(warrantyDate)) {
+          errors.warrantyDate = "Warranty date must be a future date (not today).";
+        }
+        bt = batteryType || null;
+        bo = batteryType === "other" ? String(batteryOther || "").trim() : null;
+        we = warrantyDate || null; // stored as DATE
+      }
+
       let price_lkr = 0;
       try { price_lkr = toAmount(price); } catch { errors.price = "Price must be a number."; }
 
@@ -115,8 +179,12 @@ router.post("/", async (req, res, next) => {
 
       // dynamic price column
       const sql = `
-        INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, ${PRICE_COL}, created_at, updated_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now(), now())
+        INSERT INTO repairs (id, customer_name, scale_details, phone, service, complaint, status, ${PRICE_COL},
+                             battery_type, battery_other, warranty_expiry,
+                             created_at, updated_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,
+                $9,$10,$11,
+                now(), now())
       `;
       await query(sql, [
         id,
@@ -127,6 +195,7 @@ router.post("/", async (req, res, next) => {
         complaint.trim(),
         status,
         price_lkr,
+        bt, bo, we,
       ]);
 
       // save photo metadata
@@ -153,16 +222,24 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-/* LIST: GET /api/repairs?status=... */
+/* LIST: GET /api/repairs?status=...&service=... */
 router.get("/", async (req, res, next) => {
   try {
-    const { status } = req.query;
+    const { status, service } = req.query;
+
+    const clauses = [];
     const params = [];
-    let where = "";
+
     if (status && ["pending", "delivered", "finished"].includes(String(status).toLowerCase())) {
       params.push(String(status).toLowerCase());
-      where = "WHERE r.status = $1";
+      clauses.push(`r.status = $${params.length}`);
     }
+    if (service && ["repair", "battery"].includes(String(service).toLowerCase())) {
+      params.push(String(service).toLowerCase());
+      clauses.push(`r.service = $${params.length}`);
+    }
+
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
 
     const { rows } = await query(
       `SELECT r.*,
@@ -213,6 +290,7 @@ router.put("/:id", async (req, res, next) => {
   try {
     const { id } = req.params;
     await ensurePriceColumn();
+    await ensureBatteryColumns();
 
     const {
       customerName,
@@ -222,6 +300,11 @@ router.put("/:id", async (req, res, next) => {
       complaint,
       status,    // 'pending' | 'delivered' | 'finished'
       price,
+
+      // 🔋 NEW
+      batteryType,
+      batteryOther,
+      warrantyDate,
     } = req.body || {};
 
     const errors = {};
@@ -231,8 +314,26 @@ router.put("/:id", async (req, res, next) => {
     if (!["repair", "battery"].includes(service)) errors.service = "Invalid service.";
     if (!complaint?.trim()) errors.complaint = "Complaint is required.";
     if (!["pending", "delivered", "finished"].includes(status)) errors.status = "Invalid status.";
+
     let price_lkr = 0;
     try { price_lkr = toAmount(price); } catch { errors.price = "Price must be a number."; }
+
+    // 🔋 battery checks
+    let bt = null, bo = null, we = null;
+    if (service === "battery") {
+      if (!batteryType) errors.batteryType = "Battery type is required.";
+      if (batteryType === "other" && !String(batteryOther || "").trim())
+        errors.batteryOther = "Battery details required.";
+      if (!warrantyDate) {
+        errors.warrantyDate = "Warranty expiry date required.";
+      } else if (!isFutureDate(warrantyDate)) {
+        errors.warrantyDate = "Warranty date must be a future date (not today).";
+      }
+      bt = batteryType || null;
+      bo = batteryType === "other" ? String(batteryOther || "").trim() : null;
+      we = warrantyDate || null;
+    }
+
     if (Object.keys(errors).length) return res.status(422).json({ ok: false, errors });
 
     const sql = `
@@ -244,8 +345,11 @@ router.put("/:id", async (req, res, next) => {
              complaint=$5,
              status=$6,
              ${PRICE_COL}=$7,
+             battery_type=$8,
+             battery_other=$9,
+             warranty_expiry=$10,
              updated_at=now()
-       WHERE id=$8
+       WHERE id=$11
     `;
     const { rowCount } = await query(sql, [
       customerName.trim(),
@@ -255,6 +359,7 @@ router.put("/:id", async (req, res, next) => {
       complaint.trim(),
       status,
       price_lkr,
+      bt, bo, we,
       id,
     ]);
     if (!rowCount) return res.status(404).json({ ok: false, error: "Not found" });
@@ -271,7 +376,6 @@ router.put("/:id", async (req, res, next) => {
     );
     res.json({ ok: true, item: shapeRow(rows[0]) });
   } catch (e) {
-    // bubble up the real DB error so FE can show it
     console.error("PUT /api/repairs/:id error:", e);
     res.status(500).json({ ok: false, error: e?.message || "Server error" });
   }
