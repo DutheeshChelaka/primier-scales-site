@@ -1,3 +1,4 @@
+// insertDetails.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
   AlignLeft,
   Wrench,
   BatteryCharging,
+  Battery,
   BadgeDollarSign,
   CheckCircle2,
   Truck,
@@ -78,7 +80,11 @@ export default function InsertDetails() {
     complaint: "",
     status: "pending",
     price: "",
+    // 🔋 Battery fields
+    batteryType: "",    // "4V" | "6V" | "other"
+    batteryOther: "",   // text when "other"
   });
+
   const [photos, setPhotos] = useState([]); // File[]
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -106,6 +112,14 @@ export default function InsertDetails() {
     if (!form.complaint.trim()) e.complaint = "Please describe the complaint.";
     if (form.price && isNaN(Number(stripNonNumeric(form.price))))
       e.price = "Price must be a number.";
+
+    // 🔋 Battery validation when service = battery
+    if (form.service === "battery") {
+      if (!form.batteryType) e.batteryType = "Select a battery option.";
+      if (form.batteryType === "other" && !form.batteryOther.trim()) {
+        e.batteryOther = "Enter the battery details.";
+      }
+    }
     return e;
   };
 
@@ -164,6 +178,9 @@ export default function InsertDetails() {
           complaint: form.complaint.trim(),
           status: form.status,
           price: form.price ? Number(stripNonNumeric(form.price)) : 0,
+          // 🔋 include battery fields
+          batteryType: form.batteryType,
+          batteryOther: form.batteryOther.trim(),
         })
       );
       photos.forEach((f) => body.append("photos", f));
@@ -175,7 +192,6 @@ export default function InsertDetails() {
       });
       if (!res.ok) throw new Error("Failed");
 
-      // ✅ Immediately navigate to Dashboard with a success toast
       navigate("/dashboard", {
         replace: true,
         state: {
@@ -288,7 +304,15 @@ export default function InsertDetails() {
               <div className="flex gap-2">
                 <Chip
                   active={form.service === "repair"}
-                  onClick={() => setForm((f) => ({ ...f, service: "repair" }))}
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      service: "repair",
+                      // reset battery fields when leaving battery
+                      batteryType: "",
+                      batteryOther: "",
+                    }))
+                  }
                   icon={<Wrench className="h-4 w-4" />}
                 >
                   Repair
@@ -339,6 +363,67 @@ export default function InsertDetails() {
               </div>
             </fieldset>
           </div>
+
+          {/* 🔋 Battery Options (chip-styled) */}
+          {form.service === "battery" && (
+            <div className="mt-6">
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium text-neutral-700">
+                  Battery Type
+                </legend>
+
+                <div className="flex flex-wrap gap-2">
+                  <Chip
+                    active={form.batteryType === "4V"}
+                    onClick={() =>
+                      setForm((f) => ({ ...f, batteryType: "4V", batteryOther: "" }))
+                    }
+                    icon={<Battery className="h-4 w-4" />}
+                  >
+                    4V
+                  </Chip>
+
+                  <Chip
+                    active={form.batteryType === "6V"}
+                    onClick={() =>
+                      setForm((f) => ({ ...f, batteryType: "6V", batteryOther: "" }))
+                    }
+                    icon={<Battery className="h-4 w-4" />}
+                  >
+                    6V
+                  </Chip>
+
+                  <Chip
+                    active={form.batteryType === "other"}
+                    onClick={() =>
+                      setForm((f) => ({ ...f, batteryType: "other" }))
+                    }
+                    icon={<BatteryCharging className="h-4 w-4" />}
+                  >
+                    Other
+                  </Chip>
+                </div>
+
+                {errors.batteryType && (
+                  <p className="mt-1 text-xs text-red-600">{errors.batteryType}</p>
+                )}
+
+                {/* Text input for "Other" */}
+                {form.batteryType === "other" && (
+                  <div className="mt-3 max-w-md">
+                    <InputField
+                      label="Battery details"
+                      icon={<BatteryCharging className="h-4 w-4" />}
+                      value={form.batteryOther}
+                      onChange={onChange("batteryOther")}
+                      placeholder="e.g., 12V Li-ion / custom size"
+                      error={errors.batteryOther}
+                    />
+                  </div>
+                )}
+              </fieldset>
+            </div>
+          )}
 
           {/* Price */}
           <div className="mt-6 max-w-sm">
