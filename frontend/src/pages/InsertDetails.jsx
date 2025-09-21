@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Truck,
   Clock,
+  Calendar as CalendarIcon,
   X,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -83,6 +84,7 @@ export default function InsertDetails() {
     // 🔋 Battery fields
     batteryType: "",    // "4V" | "6V" | "other"
     batteryOther: "",   // text when "other"
+    warrantyDate: "",   // YYYY-MM-DD
   });
 
   const [photos, setPhotos] = useState([]); // File[]
@@ -96,11 +98,19 @@ export default function InsertDetails() {
     firstRef.current?.focus();
   }, []);
 
-  /* ---------------- Validation ---------------- */
+  /* ---------------- Helpers ---------------- */
   const stripNonNumeric = (v) => (v || "").toString().replace(/[^\d.]/g, "");
   const formatCurrency = (n) =>
     new Intl.NumberFormat("en-LK", { maximumFractionDigits: 2 }).format(n);
+  const todayStr = () => {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
 
+  /* ---------------- Validation ---------------- */
   const validate = () => {
     const e = {};
     if (!form.customerName.trim())
@@ -118,6 +128,15 @@ export default function InsertDetails() {
       if (!form.batteryType) e.batteryType = "Select a battery option.";
       if (form.batteryType === "other" && !form.batteryOther.trim()) {
         e.batteryOther = "Enter the battery details.";
+      }
+      if (!form.warrantyDate) {
+        e.warrantyDate = "Select a warranty expiry date.";
+      } else {
+        const picked = new Date(form.warrantyDate);
+        const startOfToday = new Date(todayStr());
+        if (picked <= startOfToday) {
+          e.warrantyDate = "Warranty date must be in the future.";
+        }
       }
     }
     return e;
@@ -181,6 +200,7 @@ export default function InsertDetails() {
           // 🔋 include battery fields
           batteryType: form.batteryType,
           batteryOther: form.batteryOther.trim(),
+          warrantyDate: form.warrantyDate, // <— NEW
         })
       );
       photos.forEach((f) => body.append("photos", f));
@@ -311,6 +331,7 @@ export default function InsertDetails() {
                       // reset battery fields when leaving battery
                       batteryType: "",
                       batteryOther: "",
+                      warrantyDate: "",
                     }))
                   }
                   icon={<Wrench className="h-4 w-4" />}
@@ -366,7 +387,7 @@ export default function InsertDetails() {
 
           {/* 🔋 Battery Options (chip-styled) */}
           {form.service === "battery" && (
-            <div className="mt-6">
+            <div className="mt-6 space-y-6">
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-neutral-700">
                   Battery Type
@@ -408,7 +429,6 @@ export default function InsertDetails() {
                   <p className="mt-1 text-xs text-red-600">{errors.batteryType}</p>
                 )}
 
-                {/* Text input for "Other" */}
                 {form.batteryType === "other" && (
                   <div className="mt-3 max-w-md">
                     <InputField
@@ -422,6 +442,41 @@ export default function InsertDetails() {
                   </div>
                 )}
               </fieldset>
+
+              {/* Warranty with calendar */}
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium text-neutral-700">
+                  Warranty Expiry
+                </legend>
+                <div className="relative max-w-md">
+                  <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
+                    <CalendarIcon className="h-4 w-4" />
+                  </div>
+                  <input
+                    type="date"
+                    // ⬇️ disallow today and past dates
+                    min={(() => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + 1); // tomorrow
+                      return d.toISOString().split("T")[0];
+                    })()}
+                    value={form.warrantyDate}
+                    onChange={onChange("warrantyDate")}
+                    className={`h-11 w-full rounded-lg border bg-white ps-9 pe-3 text-sm outline-none
+                      transition-all duration-200
+                      ${
+                        errors.warrantyDate
+                          ? "border-red-400 focus:ring-red-200"
+                          : "border-neutral-300 focus:ring-orange-500/20"
+                      }
+                      focus:ring-4 hover:shadow-md`}
+                  />
+                </div>
+                {errors.warrantyDate && (
+                  <p className="mt-1 text-xs text-red-600">{errors.warrantyDate}</p>
+                )}
+              </fieldset>
+
             </div>
           )}
 
