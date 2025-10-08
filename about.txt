@@ -1,0 +1,99 @@
+Premier Scales Project — About
+
+1) One‑line Summary
+Premier Scales is an end‑to‑end platform for companies that sell, service, and calibrate weighing equipment. It unifies sales, tendering, inventory, after‑sales service, and calibration certificates in one secure, modern web app.
+
+2) Why This Project
+Most scale businesses run on spreadsheets, paper job cards, and messaging apps. That makes it hard to track serial numbers, plan calibrations, meet tender deadlines, and prove compliance. Premier Scales replaces these manual steps with a single source of truth, live dashboards, and clear workflows.
+
+3) Who Uses It
+• Admin — full control over users, roles, and configuration
+• Sales Executive — manages leads, quotations, orders, and invoices
+• Tender Officer — tracks tender notices, submissions, checklists, and deadlines
+• Service/Calibration Engineer — handles job cards, maintenance, and certificates
+• Stores/Inventory — manages stock, serial numbers, and goods movements
+• Finance — reconciles payments and generates reports
+• Customer (B2B) — portal to view orders, service status, and download certificates
+
+4) Core Capabilities (MVP → V1)
+A. Product Catalog & Configurator
+   • Model master (capacity, accuracy class, readability, brand, options)
+   • Accessories & spares linking; spec sheets and images
+B. Inventory & Serial Tracking
+   • Stock locations (warehouse/van), GRN/issue/transfer, minimum levels
+   • Per‑unit serial tracking and barcode/QR support
+C. Sales & Quotations
+   • Lead → opportunity → quotation → order flow
+   • Tax, discounts, multi‑currency ready; proforma and invoice PDFs
+D. Tender Management
+   • Tender register (buyer, closing date, BOQ items, documents)
+   • Compliance checklist, document pack builder, reminders
+   • Bid status tracking and post‑tender clarifications
+E. Orders, Delivery & Invoicing
+   • Delivery scheduling, do/don’t ship rules, partial deliveries
+   • Invoices and payment records; customer statements
+F. Service, Maintenance & Calibration
+   • Job cards (onsite/workshop), parts usage, labor, SLAs
+   • Preventive maintenance plans; next‑due reminders
+   • Calibration events with traceability and certificate generation (PDF)
+G. Warranty & RMA
+   • Warranty period per serial; claim intake and resolution tracking
+H. Customer Portal
+   • Track orders, view service tickets, download calibration certificates
+I. Dashboards & Reporting
+   • Sales funnel, win‑rate, aged stock, engineer utilization
+   • Tender pipeline, on‑time calibration %, MTTR/MTBF trends
+
+5) Security & Compliance
+• Authentication: Firebase Authentication (email/password and provider logins)
+• Backend token validation: Verify Firebase ID tokens; issue short‑lived JWT for APIs
+• Authorization: Role‑Based Access Control (RBAC) with least privilege
+• Data protection: server‑side validation, rate limiting, CORS, input sanitization
+• Audit trails: who did what and when, per entity and per serial
+• Backups & retention: automated backups and restore playbook
+
+6) Architecture Overview
+• Frontend: React (TypeScript), Tailwind‑based UI, form validation, responsive design
+• Backend API: Node.js + Express, modular routes and controllers
+• Database: MongoDB Atlas (customers, products, serials, quotes, tenders, orders, jobs, certificates)
+• Files: Cloud object storage for PDFs (certificates, quotes, invoices) and images
+• Messaging (later): lightweight queue for certificate generation & email notifications
+• Observability: structured logs, error tracking, uptime checks
+• DevOps: containerized services; CI/CD with GitHub Actions; deploy to Cloud Run/VM
+
+7) Data Model (high‑level)
+• User, Role, Permission
+• Customer, Site, Contact
+• ProductModel, Accessory, PriceBook
+• InventoryLot, SerialNumber, StockMove
+• Lead, Opportunity, Quote, QuoteLine, Order, Invoice, Payment
+• Tender, TenderItem, ChecklistItem, Submission
+• ServiceTicket, JobCard, PartUsage, TimeLog
+• CalibrationEvent, Certificate, Attachment, Notification
+
+8) User Journeys (examples)
+• Create a quote: Sales picks models and options → send PDF → convert to order
+• Raise a job card: Customer reports issue → triage → assign engineer → parts & labor → close & invoice
+• Calibration visit: System reminds next‑due → engineer records test points → certificate PDF generated and emailed
+• Tender cycle: Register notice → build BOQ and documents → submit before deadline → track status and outcomes
+
+9) Non‑Functional Goals
+• Simple English UI labels, clear error messages, and accessibility basics
+• Fast search on serial numbers and customers; pagination for large lists
+• Offline‑friendly field forms (future mobile) for areas with poor signal
+• Configurable templates for PDFs (branding, signatures, disclaimers)
+
+10) Roadmap
+• MVP (internal): Products, customers, serial tracking, quotations, orders, basic service
+• V1: Tender module, calibration certificates, customer portal, dashboards
+• V1.1: Preventive maintenance plans, reminders, improved reports
+• V1.2: Mobile engineer app (offline), barcode scanning, route planning
+• V2: Advanced analytics, external ERP integration, IoT hooks for usage telemetry
+
+11) Current Status
+• Stack decisions aligned with past work: React + Node.js + MongoDB + Firebase Auth
+• Patterns reused from earlier projects: JWT validation, RBAC, clean API routes, PDF generation
+• Next milestone: finalize data model, seed minimal masters, and wire end‑to‑end flow for Quote → Order → Job Card → Certificate
+
+12) Vision
+Deliver a reliable, easy‑to‑use system that helps scale companies win more tenders, shorten turnaround for service, and keep customers compliant with calibrations—without drowning in spreadsheets.
