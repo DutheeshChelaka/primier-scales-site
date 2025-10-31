@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
-/* gentle enter animation */
+/* Enable smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Gentle enter animation */
 @keyframes fadeUp {
   from {
     opacity: 0;
@@ -15,7 +20,7 @@
   animation: fadeUp 600ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
-/* soft pulsing background glow */
+/* Soft pulsing background glow */
 @keyframes pulseGlow {
   0%,
   100% {
@@ -26,4 +31,28 @@
     opacity: 0.55;
     transform: scale(1.05);
   }
+}
+
+/* Custom scrollbar for better visual feedback */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #666;
+}
+
+/* Smooth transitions for interactive elements */
+a, button {
+  transition: all 0.2s ease-in-out;
 }

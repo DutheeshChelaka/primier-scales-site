@@ -1,0 +1,16 @@
+
+#Run backend with creating a user-->
+npm install
+npm run db:init
+npm run user:add -- boss@company.com SuperSecret123
+npm run dev
+
+#Frontend run-->
+npm run dev
+
+
+#Only adding user
+node scripts/add-user.js boss@company.com SuperSecret123
+
+#users table is ready, then DB is connected fine
+node scripts/init-db.js
